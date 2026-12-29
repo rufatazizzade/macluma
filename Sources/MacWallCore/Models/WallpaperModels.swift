@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import QuartzCore
 
 public enum VideoScalingMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case fill
@@ -17,6 +18,14 @@ public enum VideoScalingMode: String, Codable, CaseIterable, Identifiable, Senda
     }
 
     public var videoGravity: AVLayerVideoGravity {
+        switch self {
+        case .fill: return .resizeAspectFill
+        case .fit: return .resizeAspect
+        case .stretch: return .resize
+        }
+    }
+
+    public var contentsGravity: CALayerContentsGravity {
         switch self {
         case .fill: return .resizeAspectFill
         case .fit: return .resizeAspect
@@ -102,6 +111,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var scalingMode: VideoScalingMode
     public var syncAcrossDisplays: Bool
     public var launchAtLogin: Bool
+    public var unloadPlayerAfterPauseSeconds: Int
 
     public init(
         pauseOnBattery: Bool = false,
@@ -117,7 +127,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         volume: Float = 0.0,
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        unloadPlayerAfterPauseSeconds: Int = 120
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -133,6 +144,45 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.scalingMode = scalingMode
         self.syncAcrossDisplays = syncAcrossDisplays
         self.launchAtLogin = launchAtLogin
+        self.unloadPlayerAfterPauseSeconds = unloadPlayerAfterPauseSeconds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pauseOnBattery
+        case pauseBelowBatteryPercent
+        case pauseOnLowPowerMode
+        case pauseOnThermalThrottling
+        case pauseWhenOccluded
+        case occlusionThreshold
+        case pauseOnScreenLock
+        case pauseOnDisplaySleep
+        case playbackRate
+        case muteAudio
+        case volume
+        case scalingMode
+        case syncAcrossDisplays
+        case launchAtLogin
+        case unloadPlayerAfterPauseSeconds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = PowerOptimizationSettings()
+        self.pauseOnBattery = try container.decodeIfPresent(Bool.self, forKey: .pauseOnBattery) ?? defaults.pauseOnBattery
+        self.pauseBelowBatteryPercent = try container.decodeIfPresent(Int.self, forKey: .pauseBelowBatteryPercent) ?? defaults.pauseBelowBatteryPercent
+        self.pauseOnLowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .pauseOnLowPowerMode) ?? defaults.pauseOnLowPowerMode
+        self.pauseOnThermalThrottling = try container.decodeIfPresent(Bool.self, forKey: .pauseOnThermalThrottling) ?? defaults.pauseOnThermalThrottling
+        self.pauseWhenOccluded = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenOccluded) ?? defaults.pauseWhenOccluded
+        self.occlusionThreshold = try container.decodeIfPresent(Double.self, forKey: .occlusionThreshold) ?? defaults.occlusionThreshold
+        self.pauseOnScreenLock = try container.decodeIfPresent(Bool.self, forKey: .pauseOnScreenLock) ?? defaults.pauseOnScreenLock
+        self.pauseOnDisplaySleep = try container.decodeIfPresent(Bool.self, forKey: .pauseOnDisplaySleep) ?? defaults.pauseOnDisplaySleep
+        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? defaults.playbackRate
+        self.muteAudio = try container.decodeIfPresent(Bool.self, forKey: .muteAudio) ?? defaults.muteAudio
+        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? defaults.volume
+        self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? defaults.scalingMode
+        self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? defaults.syncAcrossDisplays
+        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
+        self.unloadPlayerAfterPauseSeconds = try container.decodeIfPresent(Int.self, forKey: .unloadPlayerAfterPauseSeconds) ?? defaults.unloadPlayerAfterPauseSeconds
     }
 }
 

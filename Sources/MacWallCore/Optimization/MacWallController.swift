@@ -22,6 +22,7 @@ public final class MacWallController {
     public private(set) var powerSnapshot: PowerSnapshot
     public private(set) var occlusionByDisplay: [String: Double] = [:]
     public private(set) var playbackStateByDisplay: [String: PlaybackState] = [:]
+    public private(set) var memoryUnloadedByDisplay: [String: Bool] = [:]
     public private(set) var isManuallyPaused: Bool = false
     public private(set) var isImporting: Bool = false
     public var importErrorMessage: String?
@@ -59,9 +60,16 @@ public final class MacWallController {
         displayManager.onDisplaysChanged = { [weak self] updatedDisplays in
             guard let self else { return }
             self.displays = updatedDisplays
+            let activeIDs = Set(updatedDisplays.map(\.id))
+            self.memoryUnloadedByDisplay = self.memoryUnloadedByDisplay.filter { activeIDs.contains($0.key) }
             self.applyWallpapersToAllDisplays()
             self.occlusionMonitor?.evaluateNow()
             self.reevaluatePlayback()
+        }
+
+        displayManager.onMemoryUnloadStateChanged = { [weak self] displayID, unloaded in
+            guard let self else { return }
+            self.memoryUnloadedByDisplay[displayID] = unloaded
         }
 
         powerMonitor.onSnapshotChanged = { [weak self] snapshot in
