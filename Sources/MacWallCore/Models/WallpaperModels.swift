@@ -136,6 +136,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var volume: Float
     public var scalingMode: VideoScalingMode
     public var syncAcrossDisplays: Bool
+    public var syncStaticWallpaper: Bool
     public var launchAtLogin: Bool
     public var copyImportedVideosToLibrary: Bool
 
@@ -153,6 +154,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         case volume
         case scalingMode
         case syncAcrossDisplays
+        case syncStaticWallpaper
         case launchAtLogin
         case copyImportedVideosToLibrary
     }
@@ -171,6 +173,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         volume: Float = 0.0,
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
+        syncStaticWallpaper: Bool = true,
         launchAtLogin: Bool = false,
         copyImportedVideosToLibrary: Bool = true
     ) {
@@ -187,27 +190,30 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.volume = volume
         self.scalingMode = scalingMode
         self.syncAcrossDisplays = syncAcrossDisplays
+        self.syncStaticWallpaper = syncStaticWallpaper
         self.launchAtLogin = launchAtLogin
         self.copyImportedVideosToLibrary = copyImportedVideosToLibrary
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.pauseOnBattery = try container.decodeIfPresent(Bool.self, forKey: .pauseOnBattery) ?? false
-        self.pauseBelowBatteryPercent = try container.decodeIfPresent(Int.self, forKey: .pauseBelowBatteryPercent) ?? 20
-        self.pauseOnLowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .pauseOnLowPowerMode) ?? true
-        self.pauseOnThermalThrottling = try container.decodeIfPresent(Bool.self, forKey: .pauseOnThermalThrottling) ?? true
-        self.pauseWhenOccluded = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenOccluded) ?? true
-        self.occlusionThreshold = try container.decodeIfPresent(Double.self, forKey: .occlusionThreshold) ?? 0.90
-        self.pauseOnScreenLock = try container.decodeIfPresent(Bool.self, forKey: .pauseOnScreenLock) ?? true
-        self.pauseOnDisplaySleep = try container.decodeIfPresent(Bool.self, forKey: .pauseOnDisplaySleep) ?? true
-        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? 1.0
-        self.muteAudio = try container.decodeIfPresent(Bool.self, forKey: .muteAudio) ?? true
-        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? 0.0
-        self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? .fill
-        self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? true
-        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
-        self.copyImportedVideosToLibrary = try container.decodeIfPresent(Bool.self, forKey: .copyImportedVideosToLibrary) ?? true
+        let defaults = PowerOptimizationSettings()
+        self.pauseOnBattery = try container.decodeIfPresent(Bool.self, forKey: .pauseOnBattery) ?? defaults.pauseOnBattery
+        self.pauseBelowBatteryPercent = try container.decodeIfPresent(Int.self, forKey: .pauseBelowBatteryPercent) ?? defaults.pauseBelowBatteryPercent
+        self.pauseOnLowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .pauseOnLowPowerMode) ?? defaults.pauseOnLowPowerMode
+        self.pauseOnThermalThrottling = try container.decodeIfPresent(Bool.self, forKey: .pauseOnThermalThrottling) ?? defaults.pauseOnThermalThrottling
+        self.pauseWhenOccluded = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenOccluded) ?? defaults.pauseWhenOccluded
+        self.occlusionThreshold = try container.decodeIfPresent(Double.self, forKey: .occlusionThreshold) ?? defaults.occlusionThreshold
+        self.pauseOnScreenLock = try container.decodeIfPresent(Bool.self, forKey: .pauseOnScreenLock) ?? defaults.pauseOnScreenLock
+        self.pauseOnDisplaySleep = try container.decodeIfPresent(Bool.self, forKey: .pauseOnDisplaySleep) ?? defaults.pauseOnDisplaySleep
+        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? defaults.playbackRate
+        self.muteAudio = try container.decodeIfPresent(Bool.self, forKey: .muteAudio) ?? defaults.muteAudio
+        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? defaults.volume
+        self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? defaults.scalingMode
+        self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? defaults.syncAcrossDisplays
+        self.syncStaticWallpaper = try container.decodeIfPresent(Bool.self, forKey: .syncStaticWallpaper) ?? defaults.syncStaticWallpaper
+        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
+        self.copyImportedVideosToLibrary = try container.decodeIfPresent(Bool.self, forKey: .copyImportedVideosToLibrary) ?? defaults.copyImportedVideosToLibrary
     }
 }
 
