@@ -87,6 +87,9 @@ public final class MacWallController {
         )
 
         wireCallbacks()
+        if resolveBookmarksOnLoad() {
+            persistState()
+        }
         updatePlaylistScheduler()
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
@@ -305,7 +308,7 @@ public final class MacWallController {
             }
 
             do {
-                let item = try await store.importVideo(from: url)
+                let item = try await store.importVideo(from: url, copyToLibrary: settings.copyImportedVideosToLibrary)
                 wallpapers.insert(item, at: 0)
                 importedCount += 1
                 if globalWallpaperID == nil {
@@ -412,6 +415,7 @@ public final class MacWallController {
         if item.isOptimizedForBattery && item.filePath.hasPrefix(videoOptimizer.outputDirectory.path) {
             try? FileManager.default.removeItem(atPath: item.filePath)
         }
+        store.removeManagedVideo(for: item)
         staticWallpaperSyncer.removeCachedFrame(for: item.id)
 
         if globalWallpaperID == item.id {
@@ -455,6 +459,20 @@ public final class MacWallController {
             intervalMinutes: settings.playlistIntervalMinutes,
             suspended: asleepOrLocked
         )
+    }
+
+    private func resolveBookmarksOnLoad() -> Bool {
+        var didUpdate = false
+        for index in wallpapers.indices {
+            if let resolved = store.resolveBookmark(for: wallpapers[index]) {
+                wallpapers[index].filePath = resolved.url.path
+                if let refreshed = resolved.refreshedBookmark {
+                    wallpapers[index].bookmarkData = refreshed
+                }
+                didUpdate = true
+            }
+        }
+        return didUpdate
     }
 
     private func scheduleStaticWallpaperSync(targets: [(CGDirectDisplayID, WallpaperItem)]? = nil) {

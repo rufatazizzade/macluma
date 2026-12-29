@@ -15,6 +15,15 @@ struct GeneralSettingsView: View {
             }
 
             Section("Library & Storage") {
+                Toggle(isOn: $controller.settings.copyImportedVideosToLibrary) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Copy imported videos into MacWall Library")
+                        Text("Keeps wallpapers working even if you move or delete the original file. When off, MacWall stores a file bookmark to the original location.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Application Support Folder")

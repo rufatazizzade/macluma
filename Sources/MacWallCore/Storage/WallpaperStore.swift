@@ -5,6 +5,7 @@ import AppKit
 public final class WallpaperStore: @unchecked Sendable {
     public let baseDirectory: URL
     public let thumbnailsDirectory: URL
+    public let videosDirectory: URL
     public let stateFileURL: URL
 
     private let fileManager: FileManager
@@ -20,6 +21,7 @@ public final class WallpaperStore: @unchecked Sendable {
             self.baseDirectory = appSupport.appendingPathComponent("MacWall", isDirectory: true)
         }
         self.thumbnailsDirectory = self.baseDirectory.appendingPathComponent("Thumbnails", isDirectory: true)
+        self.videosDirectory = self.baseDirectory.appendingPathComponent("Videos", isDirectory: true)
         self.stateFileURL = self.baseDirectory.appendingPathComponent("state.json")
 
         let encoder = JSONEncoder()
@@ -37,6 +39,7 @@ public final class WallpaperStore: @unchecked Sendable {
     private func ensureDirectoriesExist() {
         try? fileManager.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
         try? fileManager.createDirectory(at: thumbnailsDirectory, withIntermediateDirectories: true)
+        try? fileManager.createDirectory(at: videosDirectory, withIntermediateDirectories: true)
     }
 
     public func loadState() -> AppPersistedState {
@@ -54,7 +57,7 @@ public final class WallpaperStore: @unchecked Sendable {
         try? data.write(to: stateFileURL, options: .atomic)
     }
 
-    public func importVideo(from sourceURL: URL) async throws -> WallpaperItem {
+    public func importVideo(from sourceURL: URL, copyToLibrary: Bool = true) async throws -> WallpaperItem {
         let asset = AVURLAsset(url: sourceURL)
         let duration = try await asset.load(.duration)
         let durationSeconds = CMTimeGetSeconds(duration).isFinite ? CMTimeGetSeconds(duration) : 0
@@ -74,29 +77,97 @@ public final class WallpaperStore: @unchecked Sendable {
         let width = Int(abs(transformedSize.width).rounded())
         let height = Int(abs(transformedSize.height).rounded())
 
-        let attributes = try? fileManager.attributesOfItem(atPath: sourceURL.path)
-        let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
-
         let id = UUID()
         let name = sourceURL.deletingPathExtension().lastPathComponent
+
+        let storedPath: String
+        let bookmarkData: Data?
+        let isManagedCopy: Bool
+
+        if copyToLibrary {
+            ensureDirectoriesExist()
+            let ext = sourceURL.pathExtension
+            let fileName = ext.isEmpty ? id.uuidString : "\(id.uuidString).\(ext)"
+            let destinationURL = videosDirectory.appendingPathComponent(fileName)
+            try fileManager.copyItem(at: sourceURL, to: destinationURL)
+            storedPath = destinationURL.path
+            bookmarkData = nil
+            isManagedCopy = true
+        } else {
+            storedPath = sourceURL.path
+            bookmarkData = try? sourceURL.bookmarkData(
+                options: [],
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+            isManagedCopy = false
+        }
+
+        let attributes = try? fileManager.attributesOfItem(atPath: storedPath)
+        let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
         let thumbnailPath = await generateThumbnail(for: asset, id: id)
 
         return WallpaperItem(
             id: id,
             name: name,
-            filePath: sourceURL.path,
+            filePath: storedPath,
             thumbnailPath: thumbnailPath,
             durationSeconds: durationSeconds,
             width: width,
             height: height,
             fileSizeBytes: fileSize,
-            dateAdded: Date()
+            dateAdded: Date(),
+            bookmarkData: bookmarkData,
+            isManagedCopy: isManagedCopy
         )
+    }
+
+    public func resolveBookmark(for item: WallpaperItem) -> (url: URL, refreshedBookmark: Data?)? {
+        guard !fileManager.fileExists(atPath: item.filePath),
+              let data = item.bookmarkData else {
+            return nil
+        }
+
+        var isStale = false
+        guard let resolvedURL = try? URL(
+            resolvingBookmarkData: data,
+            options: [],
+            relativeTo: nil,
+            bookmarkDataIsStale: &isStale
+        ) else {
+            return nil
+        }
+
+        guard fileManager.fileExists(atPath: resolvedURL.path) else {
+            return nil
+        }
+
+        let refreshedBookmark: Data?
+        if isStale {
+            refreshedBookmark = try? resolvedURL.bookmarkData(
+                options: [],
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+        } else {
+            refreshedBookmark = nil
+        }
+
+        return (url: resolvedURL, refreshedBookmark: refreshedBookmark)
     }
 
     public func removeThumbnail(for item: WallpaperItem) {
         guard let path = item.thumbnailPath else { return }
         try? fileManager.removeItem(atPath: path)
+    }
+
+    public func removeManagedVideo(for item: WallpaperItem) {
+        guard item.isManagedCopy else { return }
+        let itemPath = URL(fileURLWithPath: item.filePath).resolvingSymlinksInPath().standardizedFileURL.path
+        let videosDirPath = videosDirectory.resolvingSymlinksInPath().standardizedFileURL.path
+        let prefix = videosDirPath.hasSuffix("/") ? videosDirPath : videosDirPath + "/"
+        guard itemPath.hasPrefix(prefix) else { return }
+        try? fileManager.removeItem(atPath: itemPath)
     }
 
     private func generateThumbnail(for asset: AVAsset, id: UUID) async -> String? {

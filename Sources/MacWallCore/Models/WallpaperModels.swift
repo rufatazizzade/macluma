@@ -56,6 +56,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         }
     }
     public var isOptimizedForBattery: Bool
+    public var bookmarkData: Data?
+    public var isManagedCopy: Bool
 
     public static func clampDimmingOpacity(_ value: Double) -> Double {
         guard value.isFinite else { return 0.0 }
@@ -73,7 +75,9 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         fileSizeBytes: Int64 = 0,
         dateAdded: Date = Date(),
         dimmingOpacity: Double = 0.0,
-        isOptimizedForBattery: Bool = false
+        isOptimizedForBattery: Bool = false,
+        bookmarkData: Data? = nil,
+        isManagedCopy: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -86,6 +90,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.dateAdded = dateAdded
         self.dimmingOpacity = Self.clampDimmingOpacity(dimmingOpacity)
         self.isOptimizedForBattery = isOptimizedForBattery
+        self.bookmarkData = bookmarkData
+        self.isManagedCopy = isManagedCopy
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -100,6 +106,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         case dateAdded
         case dimmingOpacity
         case isOptimizedForBattery
+        case bookmarkData
+        case isManagedCopy
     }
 
     public init(from decoder: Decoder) throws {
@@ -108,14 +116,16 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.name = try container.decode(String.self, forKey: .name)
         self.filePath = try container.decode(String.self, forKey: .filePath)
         self.thumbnailPath = try container.decodeIfPresent(String.self, forKey: .thumbnailPath)
-        self.durationSeconds = try container.decode(Double.self, forKey: .durationSeconds)
-        self.width = try container.decode(Int.self, forKey: .width)
-        self.height = try container.decode(Int.self, forKey: .height)
-        self.fileSizeBytes = try container.decode(Int64.self, forKey: .fileSizeBytes)
-        self.dateAdded = try container.decode(Date.self, forKey: .dateAdded)
+        self.durationSeconds = try container.decodeIfPresent(Double.self, forKey: .durationSeconds) ?? 0
+        self.width = try container.decodeIfPresent(Int.self, forKey: .width) ?? 0
+        self.height = try container.decodeIfPresent(Int.self, forKey: .height) ?? 0
+        self.fileSizeBytes = try container.decodeIfPresent(Int64.self, forKey: .fileSizeBytes) ?? 0
+        self.dateAdded = try container.decodeIfPresent(Date.self, forKey: .dateAdded) ?? Date()
         let decodedDimming = try container.decodeIfPresent(Double.self, forKey: .dimmingOpacity) ?? 0.0
         self.dimmingOpacity = Self.clampDimmingOpacity(decodedDimming)
         self.isOptimizedForBattery = try container.decodeIfPresent(Bool.self, forKey: .isOptimizedForBattery) ?? false
+        self.bookmarkData = try container.decodeIfPresent(Data.self, forKey: .bookmarkData)
+        self.isManagedCopy = try container.decodeIfPresent(Bool.self, forKey: .isManagedCopy) ?? false
     }
 
     public var fileURL: URL {
@@ -203,6 +213,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var playlistIntervalMinutes: Int
     public var playlistShuffle: Bool
     public var playlistWallpaperIDs: [UUID]
+    public var copyImportedVideosToLibrary: Bool
 
     public init(
         pauseOnBattery: Bool = false,
@@ -228,7 +239,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         playlistEnabled: Bool = false,
         playlistIntervalMinutes: Int = 15,
         playlistShuffle: Bool = false,
-        playlistWallpaperIDs: [UUID] = []
+        playlistWallpaperIDs: [UUID] = [],
+        copyImportedVideosToLibrary: Bool = true
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -254,6 +266,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.playlistIntervalMinutes = playlistIntervalMinutes
         self.playlistShuffle = playlistShuffle
         self.playlistWallpaperIDs = playlistWallpaperIDs
+        self.copyImportedVideosToLibrary = copyImportedVideosToLibrary
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -281,6 +294,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         case playlistIntervalMinutes
         case playlistShuffle
         case playlistWallpaperIDs
+        case copyImportedVideosToLibrary
     }
 
     public init(from decoder: Decoder) throws {
@@ -310,6 +324,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.playlistIntervalMinutes = try container.decodeIfPresent(Int.self, forKey: .playlistIntervalMinutes) ?? defaults.playlistIntervalMinutes
         self.playlistShuffle = try container.decodeIfPresent(Bool.self, forKey: .playlistShuffle) ?? defaults.playlistShuffle
         self.playlistWallpaperIDs = try container.decodeIfPresent([UUID].self, forKey: .playlistWallpaperIDs) ?? defaults.playlistWallpaperIDs
+        self.copyImportedVideosToLibrary = try container.decodeIfPresent(Bool.self, forKey: .copyImportedVideosToLibrary) ?? defaults.copyImportedVideosToLibrary
     }
 }
 
