@@ -3,24 +3,26 @@ import AppKit
 import CoreGraphics
 
 guard CommandLine.arguments.count >= 2 else {
-    fputs("Usage: generate_icon.swift <output.iconset>\n", stderr)
+    fputs("Usage: generate_icon.swift <output.icns>\n", stderr)
     exit(1)
 }
 
-let outputDir = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
-try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+let outputFile = URL(fileURLWithPath: CommandLine.arguments[1])
+try FileManager.default.createDirectory(at: outputFile.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-let specs: [(name: String, size: Int)] = [
-    ("icon_16x16.png", 16),
-    ("icon_16x16@2x.png", 32),
-    ("icon_32x32.png", 32),
-    ("icon_32x32@2x.png", 64),
-    ("icon_128x128.png", 128),
-    ("icon_128x128@2x.png", 256),
-    ("icon_256x256.png", 256),
-    ("icon_256x256@2x.png", 512),
-    ("icon_512x512.png", 512),
-    ("icon_512x512@2x.png", 1024)
+// Standard PNG-backed ICNS OSType chunks supported by all modern macOS versions
+let specs: [(chunkType: String, size: Int)] = [
+    ("icp4", 16),
+    ("icp5", 32),
+    ("icp6", 64),
+    ("ic07", 128),
+    ("ic08", 256),
+    ("ic09", 512),
+    ("ic10", 1024),
+    ("ic11", 32),
+    ("ic12", 64),
+    ("ic13", 256),
+    ("ic14", 512)
 ]
 
 func renderIcon(size: Int) -> Data? {
@@ -125,8 +127,33 @@ func renderIcon(size: Int) -> Data? {
     return rep.representation(using: .png, properties: [:])
 }
 
-for spec in specs {
-    if let data = renderIcon(size: spec.size) {
-        try data.write(to: outputDir.appendingPathComponent(spec.name))
-    }
+func appendBigEndianUInt32(_ value: UInt32, to data: inout Data) {
+    var big = value.bigEndian
+    withUnsafeBytes(of: &big) { data.append(contentsOf: $0) }
 }
+
+var body = Data()
+var cache: [Int: Data] = [:]
+
+for spec in specs {
+    let pngData: Data
+    if let cached = cache[spec.size] {
+        pngData = cached
+    } else if let rendered = renderIcon(size: spec.size) {
+        cache[spec.size] = rendered
+        pngData = rendered
+    } else {
+        continue
+    }
+
+    body.append(contentsOf: spec.chunkType.utf8)
+    appendBigEndianUInt32(UInt32(8 + pngData.count), to: &body)
+    body.append(pngData)
+}
+
+var icns = Data()
+icns.append(contentsOf: "icns".utf8)
+appendBigEndianUInt32(UInt32(8 + body.count), to: &icns)
+icns.append(body)
+
+try icns.write(to: outputFile, options: .atomic)

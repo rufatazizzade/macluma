@@ -23,9 +23,7 @@ fi
 echo "==> Generating AppIcon.icns..."
 rm -rf "$APP_BUNDLE" "$ICONSET_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
-swift "$ROOT_DIR/scripts/generate_icon.swift" "$ICONSET_DIR"
-iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
-rm -rf "$ICONSET_DIR"
+swift "$ROOT_DIR/scripts/generate_icon.swift" "$RESOURCES_DIR/AppIcon.icns"
 
 echo "==> Assembling $APP_BUNDLE..."
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
