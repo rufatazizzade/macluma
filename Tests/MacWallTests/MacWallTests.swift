@@ -196,6 +196,102 @@ struct WallpaperStoreTests {
         #expect(loaded.perDisplayAssignments["main"] == item.id)
         #expect(loaded.settings == settings)
     }
+
+    @Test func clampsDimmingOpacityToValidRange() {
+        #expect(WallpaperItem.clampDimmingOpacity(-0.25) == 0.0)
+        #expect(WallpaperItem.clampDimmingOpacity(0.0) == 0.0)
+        #expect(WallpaperItem.clampDimmingOpacity(0.35) == 0.35)
+        #expect(WallpaperItem.clampDimmingOpacity(0.80) == 0.80)
+        #expect(WallpaperItem.clampDimmingOpacity(1.25) == 0.80)
+        #expect(WallpaperItem.clampDimmingOpacity(.nan) == 0.0)
+        #expect(WallpaperItem.clampDimmingOpacity(.infinity) == 0.0)
+
+        var item = WallpaperItem(name: "Bright", filePath: "/tmp/bright.mp4", dimmingOpacity: 0.95)
+        #expect(item.dimmingOpacity == 0.80)
+
+        item.dimmingOpacity = -0.5
+        #expect(item.dimmingOpacity == 0.0)
+
+        item.dimmingOpacity = 0.45
+        #expect(item.dimmingOpacity == 0.45)
+    }
+
+    @Test func decodesLegacyWallpaperItemWithoutDimmingOpacity() throws {
+        let id = UUID()
+        let legacyJSON = """
+        {
+          "id": "\(id.uuidString)",
+          "name": "Legacy Wallpaper",
+          "filePath": "/tmp/legacy.mp4",
+          "thumbnailPath": null,
+          "durationSeconds": 18.0,
+          "width": 1920,
+          "height": 1080,
+          "fileSizeBytes": 4200000,
+          "dateAdded": "2026-01-15T12:00:00Z"
+        }
+        """
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(WallpaperItem.self, from: Data(legacyJSON.utf8))
+
+        #expect(decoded.id == id)
+        #expect(decoded.name == "Legacy Wallpaper")
+        #expect(decoded.dimmingOpacity == 0.0)
+    }
+
+    @Test func clampsOutOfRangeDimmingOpacityWhenDecoding() throws {
+        let id = UUID()
+        let outOfRangeJSON = """
+        {
+          "id": "\(id.uuidString)",
+          "name": "Overdimmed",
+          "filePath": "/tmp/overdimmed.mp4",
+          "durationSeconds": 10.0,
+          "width": 1920,
+          "height": 1080,
+          "fileSizeBytes": 1000,
+          "dateAdded": "2026-01-15T12:00:00Z",
+          "dimmingOpacity": 0.99
+        }
+        """
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(WallpaperItem.self, from: Data(outOfRangeJSON.utf8))
+        #expect(decoded.dimmingOpacity == 0.80)
+    }
+
+    @Test func roundTripsDimmingOpacityInStore() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MacWallTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = WallpaperStore(baseDirectory: tempDir)
+        let item = WallpaperItem(
+            name: "Night Sky",
+            filePath: "/tmp/night.mp4",
+            durationSeconds: 45.0,
+            width: 3840,
+            height: 2160,
+            fileSizeBytes: 8_000_000,
+            dimmingOpacity: 0.42
+        )
+
+        let state = AppPersistedState(
+            wallpapers: [item],
+            globalWallpaperID: item.id,
+            perDisplayAssignments: [:],
+            settings: PowerOptimizationSettings()
+        )
+
+        store.saveState(state)
+        let loaded = store.loadState()
+
+        #expect(loaded.wallpapers.count == 1)
+        #expect(loaded.wallpapers.first?.dimmingOpacity == 0.42)
+    }
 }
 
 @Suite("Static Wallpaper Syncer & Settings Tests")

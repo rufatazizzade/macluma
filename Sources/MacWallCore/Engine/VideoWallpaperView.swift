@@ -7,6 +7,7 @@ public final class VideoWallpaperView: NSView {
     private var queuePlayer: AVQueuePlayer?
     private var playerLooper: AVPlayerLooper?
     private var playerLayer: AVPlayerLayer?
+    private let dimmingLayer = CALayer()
     private var currentURL: URL?
 
     private var desiredRate: Float = 1.0
@@ -19,6 +20,13 @@ public final class VideoWallpaperView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
+
+        dimmingLayer.backgroundColor = NSColor.black.cgColor
+        dimmingLayer.zPosition = 10
+        dimmingLayer.opacity = 0.0
+        dimmingLayer.frame = bounds
+        dimmingLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        layer?.addSublayer(dimmingLayer)
     }
 
     required init?(coder: NSCoder) {
@@ -30,10 +38,18 @@ public final class VideoWallpaperView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         playerLayer?.frame = bounds
+        dimmingLayer.frame = bounds
         CATransaction.commit()
     }
 
-    public func loadVideo(url: URL, scaling: VideoScalingMode, rate: Float, muted: Bool, volume: Float) {
+    public func loadVideo(
+        url: URL,
+        scaling: VideoScalingMode,
+        rate: Float,
+        muted: Bool,
+        volume: Float,
+        dimmingOpacity: Double = 0.0
+    ) {
         self.scalingMode = scaling
         self.desiredRate = rate
         self.isMuted = muted
@@ -41,6 +57,7 @@ public final class VideoWallpaperView: NSView {
 
         if currentURL == url, queuePlayer != nil {
             applyPlayerSettings()
+            setDimmingOpacity(dimmingOpacity)
             return
         }
 
@@ -94,6 +111,16 @@ public final class VideoWallpaperView: NSView {
         }
         newLayer.opacity = 1.0
         CATransaction.commit()
+
+        setDimmingOpacity(dimmingOpacity)
+    }
+
+    public func setDimmingOpacity(_ opacity: Double) {
+        let clamped = WallpaperItem.clampDimmingOpacity(opacity)
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.2)
+        dimmingLayer.opacity = Float(clamped)
+        CATransaction.commit()
     }
 
     public func clearVideo() {
@@ -105,6 +132,7 @@ public final class VideoWallpaperView: NSView {
         queuePlayer = nil
         playerLooper = nil
         playerLayer = nil
+        setDimmingOpacity(0.0)
     }
 
     public func setPlaying(_ playing: Bool) {

@@ -153,6 +153,20 @@ public final class MacWallController {
         scheduleStaticWallpaperSync()
     }
 
+    public func updateDimmingOpacity(_ opacity: Double, for wallpaperID: UUID) {
+        let clamped = WallpaperItem.clampDimmingOpacity(opacity)
+        guard let index = wallpapers.firstIndex(where: { $0.id == wallpaperID }) else { return }
+        if wallpapers[index].dimmingOpacity != clamped {
+            wallpapers[index].dimmingOpacity = clamped
+        }
+
+        for display in displays where assignedWallpaper(forDisplayID: display.id)?.id == wallpaperID {
+            displayManager.setDimmingOpacity(clamped, forDisplayID: display.id)
+        }
+
+        persistState()
+    }
+
     public func toggleManualPause() {
         isManuallyPaused.toggle()
         reevaluatePlayback()
