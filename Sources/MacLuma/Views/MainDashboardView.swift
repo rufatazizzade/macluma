@@ -3,6 +3,7 @@ import MacLumaCore
 
 enum DashboardTab: String, CaseIterable, Identifiable {
     case library = "Wallpapers"
+    case discover = "Discover"
     case displays = "Displays"
     case battery = "Battery & Power"
     case general = "General"
@@ -12,6 +13,7 @@ enum DashboardTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .library: return "photo.stack"
+        case .discover: return "sparkles"
         case .displays: return "display.2"
         case .battery: return "battery.100percent.bolt"
         case .general: return "gearshape"
@@ -29,15 +31,18 @@ struct MainDashboardView: View {
     @Bindable var controller: MacLumaController
     @Bindable var navigationState: DashboardNavigationState
     @Bindable var libraryInteraction: LibraryInteractionState
+    @Bindable var discoverInteraction: DiscoverInteractionState
 
     init(
         controller: MacLumaController,
         navigationState: DashboardNavigationState = DashboardNavigationState(),
-        libraryInteraction: LibraryInteractionState = LibraryInteractionState()
+        libraryInteraction: LibraryInteractionState = LibraryInteractionState(),
+        discoverInteraction: DiscoverInteractionState = DiscoverInteractionState()
     ) {
         self.controller = controller
         self.navigationState = navigationState
         self.libraryInteraction = libraryInteraction
+        self.discoverInteraction = discoverInteraction
     }
 
     var body: some View {
@@ -55,6 +60,8 @@ struct MainDashboardView: View {
             switch navigationState.selectedTab {
             case .library:
                 WallpaperLibraryView(controller: controller, interaction: libraryInteraction)
+            case .discover:
+                DiscoverView(controller: controller, interaction: discoverInteraction)
             case .displays:
                 DisplaysView(controller: controller)
             case .battery:
