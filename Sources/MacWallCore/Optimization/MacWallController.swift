@@ -51,6 +51,9 @@ public final class MacWallController {
         )
 
         wireCallbacks()
+        if resolveBookmarksOnLoad() {
+            persistState()
+        }
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
     }
@@ -163,7 +166,7 @@ public final class MacWallController {
             }
 
             do {
-                let item = try await store.importVideo(from: url)
+                let item = try await store.importVideo(from: url, copyToLibrary: settings.copyImportedVideosToLibrary)
                 wallpapers.insert(item, at: 0)
                 importedCount += 1
                 if globalWallpaperID == nil {
@@ -184,6 +187,7 @@ public final class MacWallController {
     public func removeWallpaper(_ item: WallpaperItem) {
         wallpapers.removeAll { $0.id == item.id }
         store.removeThumbnail(for: item)
+        store.removeManagedVideo(for: item)
 
         if globalWallpaperID == item.id {
             globalWallpaperID = wallpapers.first?.id
@@ -201,6 +205,20 @@ public final class MacWallController {
         occlusionMonitor?.stop()
         displayManager.teardown()
         persistState()
+    }
+
+    private func resolveBookmarksOnLoad() -> Bool {
+        var didUpdate = false
+        for index in wallpapers.indices {
+            if let resolved = store.resolveBookmark(for: wallpapers[index]) {
+                wallpapers[index].filePath = resolved.url.path
+                if let refreshed = resolved.refreshedBookmark {
+                    wallpapers[index].bookmarkData = refreshed
+                }
+                didUpdate = true
+            }
+        }
+        return didUpdate
     }
 
     private func applyWallpapersToAllDisplays() {

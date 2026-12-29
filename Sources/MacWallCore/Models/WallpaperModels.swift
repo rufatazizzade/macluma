@@ -35,6 +35,22 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     public var height: Int
     public var fileSizeBytes: Int64
     public var dateAdded: Date
+    public var bookmarkData: Data?
+    public var isManagedCopy: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case filePath
+        case thumbnailPath
+        case durationSeconds
+        case width
+        case height
+        case fileSizeBytes
+        case dateAdded
+        case bookmarkData
+        case isManagedCopy
+    }
 
     public init(
         id: UUID = UUID(),
@@ -45,7 +61,9 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         width: Int = 0,
         height: Int = 0,
         fileSizeBytes: Int64 = 0,
-        dateAdded: Date = Date()
+        dateAdded: Date = Date(),
+        bookmarkData: Data? = nil,
+        isManagedCopy: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -56,6 +74,23 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.height = height
         self.fileSizeBytes = fileSizeBytes
         self.dateAdded = dateAdded
+        self.bookmarkData = bookmarkData
+        self.isManagedCopy = isManagedCopy
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.filePath = try container.decode(String.self, forKey: .filePath)
+        self.thumbnailPath = try container.decodeIfPresent(String.self, forKey: .thumbnailPath)
+        self.durationSeconds = try container.decodeIfPresent(Double.self, forKey: .durationSeconds) ?? 0
+        self.width = try container.decodeIfPresent(Int.self, forKey: .width) ?? 0
+        self.height = try container.decodeIfPresent(Int.self, forKey: .height) ?? 0
+        self.fileSizeBytes = try container.decodeIfPresent(Int64.self, forKey: .fileSizeBytes) ?? 0
+        self.dateAdded = try container.decodeIfPresent(Date.self, forKey: .dateAdded) ?? Date()
+        self.bookmarkData = try container.decodeIfPresent(Data.self, forKey: .bookmarkData)
+        self.isManagedCopy = try container.decodeIfPresent(Bool.self, forKey: .isManagedCopy) ?? false
     }
 
     public var fileURL: URL {
@@ -102,6 +137,25 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var scalingMode: VideoScalingMode
     public var syncAcrossDisplays: Bool
     public var launchAtLogin: Bool
+    public var copyImportedVideosToLibrary: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case pauseOnBattery
+        case pauseBelowBatteryPercent
+        case pauseOnLowPowerMode
+        case pauseOnThermalThrottling
+        case pauseWhenOccluded
+        case occlusionThreshold
+        case pauseOnScreenLock
+        case pauseOnDisplaySleep
+        case playbackRate
+        case muteAudio
+        case volume
+        case scalingMode
+        case syncAcrossDisplays
+        case launchAtLogin
+        case copyImportedVideosToLibrary
+    }
 
     public init(
         pauseOnBattery: Bool = false,
@@ -117,7 +171,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         volume: Float = 0.0,
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        copyImportedVideosToLibrary: Bool = true
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -133,6 +188,26 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.scalingMode = scalingMode
         self.syncAcrossDisplays = syncAcrossDisplays
         self.launchAtLogin = launchAtLogin
+        self.copyImportedVideosToLibrary = copyImportedVideosToLibrary
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pauseOnBattery = try container.decodeIfPresent(Bool.self, forKey: .pauseOnBattery) ?? false
+        self.pauseBelowBatteryPercent = try container.decodeIfPresent(Int.self, forKey: .pauseBelowBatteryPercent) ?? 20
+        self.pauseOnLowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .pauseOnLowPowerMode) ?? true
+        self.pauseOnThermalThrottling = try container.decodeIfPresent(Bool.self, forKey: .pauseOnThermalThrottling) ?? true
+        self.pauseWhenOccluded = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenOccluded) ?? true
+        self.occlusionThreshold = try container.decodeIfPresent(Double.self, forKey: .occlusionThreshold) ?? 0.90
+        self.pauseOnScreenLock = try container.decodeIfPresent(Bool.self, forKey: .pauseOnScreenLock) ?? true
+        self.pauseOnDisplaySleep = try container.decodeIfPresent(Bool.self, forKey: .pauseOnDisplaySleep) ?? true
+        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? 1.0
+        self.muteAudio = try container.decodeIfPresent(Bool.self, forKey: .muteAudio) ?? true
+        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? 0.0
+        self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? .fill
+        self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? true
+        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        self.copyImportedVideosToLibrary = try container.decodeIfPresent(Bool.self, forKey: .copyImportedVideosToLibrary) ?? true
     }
 }
 
