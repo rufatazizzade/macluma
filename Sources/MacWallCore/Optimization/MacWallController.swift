@@ -16,6 +16,14 @@ public final class MacWallController {
             applyWallpapersToAllDisplays()
             reevaluatePlayback()
             persistState()
+            let shouldSyncStatic = settings.syncStaticWallpaper && (
+                !oldValue.syncStaticWallpaper
+                    || settings.scalingMode != oldValue.scalingMode
+                    || settings.syncAcrossDisplays != oldValue.syncAcrossDisplays
+            )
+            if shouldSyncStatic {
+                scheduleStaticWallpaperSync()
+            }
         }
     }
 
@@ -24,6 +32,7 @@ public final class MacWallController {
     public private(set) var playbackStateByDisplay: [String: PlaybackState] = [:]
     public private(set) var isManuallyPaused: Bool = false
     public private(set) var isImporting: Bool = false
+    public private(set) var isSyncingStaticWallpaper: Bool = false
     public var importErrorMessage: String?
     public private(set) var optimizingWallpaperID: UUID?
     public private(set) var optimizationProgress: Double = 0
@@ -34,6 +43,8 @@ public final class MacWallController {
     private let displayManager: DisplayManager
     private let powerMonitor: PowerMonitor
     private var occlusionMonitor: OcclusionMonitor?
+    private let staticWallpaperSyncer: StaticWallpaperSyncer
+    private var staticSyncTask: Task<Void, Never>?
 
     public init(
         store: WallpaperStore = WallpaperStore(),
@@ -41,6 +52,7 @@ public final class MacWallController {
     ) {
         self.store = store
         self.videoOptimizer = videoOptimizer
+        self.staticWallpaperSyncer = StaticWallpaperSyncer(baseDirectory: store.baseDirectory)
         let persisted = store.loadState()
         self.wallpapers = persisted.wallpapers
         self.globalWallpaperID = persisted.globalWallpaperID
@@ -119,6 +131,9 @@ public final class MacWallController {
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
         persistState()
+        if settings.syncStaticWallpaper {
+            scheduleStaticWallpaperSync()
+        }
     }
 
     public func assignWallpaper(_ item: WallpaperItem?, toDisplay displayID: String) {
@@ -131,9 +146,19 @@ public final class MacWallController {
         } else {
             perDisplayAssignments.removeValue(forKey: displayID)
         }
-        displayManager.setWallpaper(assignedWallpaper(forDisplayID: displayID), forDisplayID: displayID, settings: settings)
+        let assigned = assignedWallpaper(forDisplayID: displayID)
+        displayManager.setWallpaper(assigned, forDisplayID: displayID, settings: settings)
         reevaluatePlayback()
         persistState()
+        if settings.syncStaticWallpaper,
+           let assigned,
+           let display = displays.first(where: { $0.id == displayID }) {
+            scheduleStaticWallpaperSync(targets: [(display.displayID, assigned)])
+        }
+    }
+
+    public func syncStaticWallpaperNow() {
+        scheduleStaticWallpaperSync()
     }
 
     public func toggleManualPause() {
@@ -186,6 +211,9 @@ public final class MacWallController {
             applyWallpapersToAllDisplays()
             reevaluatePlayback()
             persistState()
+            if settings.syncStaticWallpaper {
+                scheduleStaticWallpaperSync()
+            }
         }
     }
 
@@ -275,6 +303,7 @@ public final class MacWallController {
         if item.isOptimizedForBattery && item.filePath.hasPrefix(videoOptimizer.outputDirectory.path) {
             try? FileManager.default.removeItem(atPath: item.filePath)
         }
+        staticWallpaperSyncer.removeCachedFrame(for: item.id)
 
         if globalWallpaperID == item.id {
             globalWallpaperID = wallpapers.first?.id
@@ -286,13 +315,47 @@ public final class MacWallController {
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
         persistState()
+        if settings.syncStaticWallpaper {
+            scheduleStaticWallpaperSync()
+        }
     }
 
     public func shutdown() {
         cancelOptimization()
+        staticSyncTask?.cancel()
         occlusionMonitor?.stop()
         displayManager.teardown()
         persistState()
+    }
+
+    private func scheduleStaticWallpaperSync(targets: [(CGDirectDisplayID, WallpaperItem)]? = nil) {
+        let resolvedTargets: [(CGDirectDisplayID, WallpaperItem)]
+        if let targets {
+            resolvedTargets = targets
+        } else {
+            resolvedTargets = displays.compactMap { display in
+                guard let wallpaper = assignedWallpaper(forDisplayID: display.id),
+                      wallpaper.fileExists else {
+                    return nil
+                }
+                return (display.displayID, wallpaper)
+            }
+        }
+        guard !resolvedTargets.isEmpty else { return }
+
+        let scalingMode = settings.scalingMode
+        let syncer = staticWallpaperSyncer
+        staticSyncTask?.cancel()
+        isSyncingStaticWallpaper = true
+        staticSyncTask = Task { [weak self] in
+            for (displayID, wallpaper) in resolvedTargets {
+                guard !Task.isCancelled else { break }
+                _ = await syncer.sync(wallpaper: wallpaper, toDisplayID: displayID, scalingMode: scalingMode)
+            }
+            if let self, !Task.isCancelled {
+                self.isSyncingStaticWallpaper = false
+            }
+        }
     }
 
     private func applyWallpapersToAllDisplays() {
