@@ -296,6 +296,8 @@ public struct AppPauseRule: Identifiable, Codable, Equatable, Hashable, Sendable
 }
 
 public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
+    public static let defaultCatalogServerURL = "https://macluma.swedencentral.cloudapp.azure.com"
+
     public var pauseOnBattery: Bool
     public var pauseBelowBatteryPercent: Int
     public var pauseOnLowPowerMode: Bool
@@ -350,7 +352,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         playlistShuffle: Bool = false,
         playlistWallpaperIDs: [UUID] = [],
         copyImportedVideosToLibrary: Bool = true,
-        catalogServerURL: String = "",
+        catalogServerURL: String = PowerOptimizationSettings.defaultCatalogServerURL,
         preferredCatalogQuality: CatalogQualityPreference = .hd1080
     ) {
         self.pauseOnBattery = pauseOnBattery
