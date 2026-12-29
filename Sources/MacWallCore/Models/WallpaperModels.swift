@@ -35,6 +35,20 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     public var height: Int
     public var fileSizeBytes: Int64
     public var dateAdded: Date
+    public var isOptimizedForBattery: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case filePath
+        case thumbnailPath
+        case durationSeconds
+        case width
+        case height
+        case fileSizeBytes
+        case dateAdded
+        case isOptimizedForBattery
+    }
 
     public init(
         id: UUID = UUID(),
@@ -45,7 +59,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         width: Int = 0,
         height: Int = 0,
         fileSizeBytes: Int64 = 0,
-        dateAdded: Date = Date()
+        dateAdded: Date = Date(),
+        isOptimizedForBattery: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -56,6 +71,21 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.height = height
         self.fileSizeBytes = fileSizeBytes
         self.dateAdded = dateAdded
+        self.isOptimizedForBattery = isOptimizedForBattery
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.filePath = try container.decode(String.self, forKey: .filePath)
+        self.thumbnailPath = try container.decodeIfPresent(String.self, forKey: .thumbnailPath)
+        self.durationSeconds = try container.decode(Double.self, forKey: .durationSeconds)
+        self.width = try container.decode(Int.self, forKey: .width)
+        self.height = try container.decode(Int.self, forKey: .height)
+        self.fileSizeBytes = try container.decode(Int64.self, forKey: .fileSizeBytes)
+        self.dateAdded = try container.decode(Date.self, forKey: .dateAdded)
+        self.isOptimizedForBattery = try container.decodeIfPresent(Bool.self, forKey: .isOptimizedForBattery) ?? false
     }
 
     public var fileURL: URL {
