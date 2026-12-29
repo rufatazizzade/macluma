@@ -14,6 +14,25 @@ struct GeneralSettingsView: View {
                 ))
             }
 
+            Section("Discover Catalog") {
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField(
+                        "Catalog Server URL",
+                        text: $controller.settings.catalogServerURL,
+                        prompt: Text("https://macluma.westeurope.cloudapp.azure.com")
+                    )
+                    Text("URL of your MacLuma catalog server used by the Discover tab.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Picker("Default Download Quality", selection: $controller.settings.preferredCatalogQuality) {
+                    ForEach(CatalogQualityPreference.allCases) { quality in
+                        Text(quality.displayName).tag(quality)
+                    }
+                }
+            }
+
             Section("Library & Storage") {
                 Toggle(isOn: $controller.settings.copyImportedVideosToLibrary) {
                     VStack(alignment: .leading, spacing: 2) {

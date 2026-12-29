@@ -1117,3 +1117,243 @@ struct StaticWallpaperSyncerTests {
         #expect(decoded.syncStaticWallpaper == false)
     }
 }
+
+@Suite("Catalog & Discover Tests")
+struct CatalogTests {
+    @Test func decodesFullCatalogResponseWithCampaignsAndVariants() throws {
+        let json = """
+        {
+          "version": 1,
+          "updatedAt": "2026-12-29T06:00:00Z",
+          "categories": ["Nature", "Space", "Abstract", "Minimal", "City", "Night"],
+          "campaigns": [
+            {
+              "id": "winter-2026",
+              "title": "Northern Lights Collection",
+              "subtitle": "Hand-picked aurora loops encoded in HEVC 30fps.",
+              "badge": "Featured",
+              "accentHex": "#2DD4BF",
+              "ctaLabel": "Explore Nature",
+              "targetCategory": "Nature",
+              "wallpaperIDs": ["aurora-borealis"],
+              "startsAt": "2026-12-01T00:00:00Z",
+              "endsAt": "2027-01-31T23:59:59Z"
+            }
+          ],
+          "wallpapers": [
+            {
+              "id": "aurora-borealis",
+              "title": "Aurora Borealis",
+              "author": "MacLuma Studio",
+              "category": "Nature",
+              "tags": ["aurora", "night", "nordic"],
+              "durationSeconds": 24.0,
+              "width": 3840,
+              "height": 2160,
+              "isFeatured": true,
+              "downloadCount": 128,
+              "thumbnailURL": "/media/thumbs/aurora-borealis.jpg",
+              "previewURL": "/media/previews/aurora-borealis.mp4",
+              "variants": {
+                "hd1080": {
+                  "url": "/media/videos/aurora-borealis-1080p.mp4",
+                  "sizeBytes": 12345678,
+                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "width": 1920,
+                  "height": 1080
+                },
+                "uhd4k": {
+                  "url": "/media/videos/aurora-borealis-4k.mp4",
+                  "sizeBytes": 45678901,
+                  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "width": 3840,
+                  "height": 2160
+                }
+              },
+              "createdAt": "2026-12-20T12:30:00Z"
+            },
+            {
+              "id": "minimal-waves",
+              "title": "Minimal Waves",
+              "author": "Studio Two",
+              "category": "Minimal",
+              "tags": [],
+              "durationSeconds": 15.0,
+              "width": 1920,
+              "height": 1080,
+              "isFeatured": false,
+              "downloadCount": 0,
+              "thumbnailURL": "https://cdn.example.com/thumbs/minimal.jpg",
+              "previewURL": null,
+              "variants": {
+                "hd1080": {
+                  "url": "https://cdn.example.com/videos/minimal-1080p.mp4",
+                  "sizeBytes": 5432100,
+                  "sha256": null,
+                  "width": 1920,
+                  "height": 1080
+                },
+                "uhd4k": null
+              },
+              "createdAt": "2026-12-28T08:15:30.500Z"
+            }
+          ]
+        }
+        """
+
+        let decoder = CatalogClient.makeJSONDecoder()
+        let response = try decoder.decode(CatalogResponse.self, from: Data(json.utf8))
+
+        #expect(response.version == 1)
+        #expect(response.updatedAt != nil)
+        #expect(response.categories == ["Nature", "Space", "Abstract", "Minimal", "City", "Night"])
+        #expect(response.campaigns.count == 1)
+        #expect(response.wallpapers.count == 2)
+
+        let campaign = try #require(response.campaigns.first)
+        #expect(campaign.id == "winter-2026")
+        #expect(campaign.accentHex == "#2DD4BF")
+        #expect(campaign.targetCategory == "Nature")
+        #expect(campaign.wallpaperIDs == ["aurora-borealis"])
+        #expect(campaign.startsAt != nil)
+        #expect(campaign.endsAt != nil)
+
+        let first = response.wallpapers[0]
+        #expect(first.id == "aurora-borealis")
+        #expect(first.isFeatured == true)
+        #expect(first.downloadCount == 128)
+        #expect(first.previewURL == "/media/previews/aurora-borealis.mp4")
+        #expect(first.variants.uhd4k?.sizeBytes == 45678901)
+        #expect(first.preferredVariant(for: .hd1080).key == "hd1080")
+        #expect(first.preferredVariant(for: .uhd4k).key == "uhd4k")
+
+        let second = response.wallpapers[1]
+        #expect(second.previewURL == nil)
+        #expect(second.variants.uhd4k == nil)
+        // Falls back to hd1080 when 4K variant is absent
+        #expect(second.preferredVariant(for: .uhd4k).key == "hd1080")
+    }
+
+    @Test func resolvesRelativeAndAbsoluteCatalogURLs() throws {
+        let baseNoSlash = try #require(URL(string: "https://macluma.westeurope.cloudapp.azure.com"))
+        let baseWithSlash = try #require(URL(string: "https://macluma.westeurope.cloudapp.azure.com/"))
+
+        #expect(
+            CatalogURLResolver.resolve("/media/thumbs/aurora.jpg", baseURL: baseNoSlash)?.absoluteString
+                == "https://macluma.westeurope.cloudapp.azure.com/media/thumbs/aurora.jpg"
+        )
+        #expect(
+            CatalogURLResolver.resolve("/media/thumbs/aurora.jpg", baseURL: baseWithSlash)?.absoluteString
+                == "https://macluma.westeurope.cloudapp.azure.com/media/thumbs/aurora.jpg"
+        )
+        #expect(
+            CatalogURLResolver.resolve("media/thumbs/aurora.jpg", baseURL: baseNoSlash)?.absoluteString
+                == "https://macluma.westeurope.cloudapp.azure.com/media/thumbs/aurora.jpg"
+        )
+        #expect(
+            CatalogURLResolver.resolve("media/thumbs/aurora.jpg", baseURL: baseWithSlash)?.absoluteString
+                == "https://macluma.westeurope.cloudapp.azure.com/media/thumbs/aurora.jpg"
+        )
+        #expect(
+            CatalogURLResolver.resolve("https://cdn.example.com/v1/video.mp4", baseURL: baseNoSlash)?.absoluteString
+                == "https://cdn.example.com/v1/video.mp4"
+        )
+        #expect(
+            CatalogURLResolver.resolve("http://localhost:8080/media/a.mp4", baseURL: baseWithSlash)?.absoluteString
+                == "http://localhost:8080/media/a.mp4"
+        )
+        #expect(CatalogURLResolver.resolve("   ", baseURL: baseNoSlash) == nil)
+
+        #expect(
+            CatalogURLResolver.normalizedBaseURL(from: "macluma.westeurope.cloudapp.azure.com")?.absoluteString
+                == "https://macluma.westeurope.cloudapp.azure.com"
+        )
+        #expect(CatalogURLResolver.normalizedBaseURL(from: "") == nil)
+    }
+
+    @Test func computesAndVerifiesSHA256Checksums() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MacLumaChecksumTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let fileURL = tempDir.appendingPathComponent("sample.bin")
+        try Data("hello macluma".utf8).write(to: fileURL)
+
+        let digest = try CatalogClient.sha256Hex(of: fileURL)
+        // SHA-256 of "hello macluma"
+        #expect(digest.count == 64)
+        #expect(CatalogClient.verifyChecksum(fileURL: fileURL, expectedHex: digest) == true)
+        #expect(CatalogClient.verifyChecksum(fileURL: fileURL, expectedHex: digest.uppercased()) == true)
+        #expect(CatalogClient.verifyChecksum(fileURL: fileURL, expectedHex: "0000000000000000000000000000000000000000000000000000000000000000") == false)
+        #expect(CatalogClient.verifyChecksum(fileURL: fileURL, expectedHex: nil) == true)
+        #expect(CatalogClient.verifyChecksum(fileURL: fileURL, expectedHex: "   ") == true)
+    }
+
+    @Test func decodesLegacyWallpaperItemAndSettingsBackwardCompatibly() throws {
+        let legacyWallpaperJSON = """
+        {
+          "id": "22222222-3333-4444-5555-666666666666",
+          "name": "Local Video",
+          "filePath": "/tmp/local.mp4",
+          "durationSeconds": 12.0,
+          "width": 1920,
+          "height": 1080,
+          "fileSizeBytes": 2048,
+          "dateAdded": "2026-01-01T00:00:00Z"
+        }
+        """
+
+        let legacySettingsJSON = """
+        {
+          "pauseOnBattery": false,
+          "pauseBelowBatteryPercent": 20,
+          "pauseOnLowPowerMode": true,
+          "pauseOnThermalThrottling": true,
+          "pauseWhenOccluded": true,
+          "occlusionThreshold": 0.9,
+          "pauseOnScreenLock": true,
+          "pauseOnDisplaySleep": true,
+          "playbackRate": 1.0,
+          "muteAudio": true,
+          "volume": 0.0,
+          "scalingMode": "fill",
+          "syncAcrossDisplays": true,
+          "launchAtLogin": false
+        }
+        """
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let decodedItem = try decoder.decode(WallpaperItem.self, from: Data(legacyWallpaperJSON.utf8))
+        #expect(decodedItem.remoteCatalogID == nil)
+
+        let decodedSettings = try decoder.decode(PowerOptimizationSettings.self, from: Data(legacySettingsJSON.utf8))
+        #expect(decodedSettings.catalogServerURL == "")
+        #expect(decodedSettings.preferredCatalogQuality == .hd1080)
+
+        // Round-trip with populated catalog fields
+        var customSettings = PowerOptimizationSettings()
+        customSettings.catalogServerURL = "https://macluma.westeurope.cloudapp.azure.com"
+        customSettings.preferredCatalogQuality = .uhd4k
+
+        let encodedSettings = try JSONEncoder().encode(customSettings)
+        let roundTrippedSettings = try JSONDecoder().decode(PowerOptimizationSettings.self, from: encodedSettings)
+        #expect(roundTrippedSettings.catalogServerURL == "https://macluma.westeurope.cloudapp.azure.com")
+        #expect(roundTrippedSettings.preferredCatalogQuality == .uhd4k)
+
+        let catalogItem = WallpaperItem(
+            name: "Aurora Borealis",
+            filePath: "/tmp/aurora.mp4",
+            isOptimizedForBattery: true,
+            isManagedCopy: true,
+            remoteCatalogID: "aurora-borealis"
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let encodedItem = try encoder.encode(catalogItem)
+        let roundTrippedItem = try decoder.decode(WallpaperItem.self, from: encodedItem)
+        #expect(roundTrippedItem.remoteCatalogID == "aurora-borealis")
+    }
+}

@@ -57,7 +57,13 @@ public final class WallpaperStore: @unchecked Sendable {
         try? data.write(to: stateFileURL, options: .atomic)
     }
 
-    public func importVideo(from sourceURL: URL, copyToLibrary: Bool = true) async throws -> WallpaperItem {
+    public func importVideo(
+        from sourceURL: URL,
+        copyToLibrary: Bool = true,
+        preferredName: String? = nil,
+        isOptimizedForBattery: Bool = false,
+        remoteCatalogID: String? = nil
+    ) async throws -> WallpaperItem {
         let asset = AVURLAsset(url: sourceURL)
         let duration = try await asset.load(.duration)
         let durationSeconds = CMTimeGetSeconds(duration).isFinite ? CMTimeGetSeconds(duration) : 0
@@ -78,7 +84,8 @@ public final class WallpaperStore: @unchecked Sendable {
         let height = Int(abs(transformedSize.height).rounded())
 
         let id = UUID()
-        let name = sourceURL.deletingPathExtension().lastPathComponent
+        let trimmedPreferred = preferredName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = (trimmedPreferred?.isEmpty == false ? trimmedPreferred! : sourceURL.deletingPathExtension().lastPathComponent)
 
         let storedPath: String
         let bookmarkData: Data?
@@ -117,8 +124,10 @@ public final class WallpaperStore: @unchecked Sendable {
             height: height,
             fileSizeBytes: fileSize,
             dateAdded: Date(),
+            isOptimizedForBattery: isOptimizedForBattery,
             bookmarkData: bookmarkData,
-            isManagedCopy: isManagedCopy
+            isManagedCopy: isManagedCopy,
+            remoteCatalogID: remoteCatalogID
         )
     }
 

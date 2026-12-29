@@ -44,10 +44,16 @@ public final class MacLumaController {
     public var importErrorMessage: String?
     public private(set) var optimizingWallpaperID: UUID?
     public private(set) var optimizationProgress: Double = 0
+    public private(set) var catalog: CatalogResponse?
+    public private(set) var isLoadingCatalog: Bool = false
+    public var catalogErrorMessage: String?
+    public private(set) var downloadingCatalogIDs: [String: Double] = [:]
 
     public let store: WallpaperStore
     private let videoOptimizer: VideoOptimizer
+    private let catalogClient: CatalogClient
     private var optimizationTask: Task<Void, Never>?
+    private var catalogDownloadTasks: [String: Task<Void, Never>] = [:]
     private let displayManager: DisplayManager
     private let powerMonitor: PowerMonitor
     private let appActivityMonitor: AppActivityMonitor
@@ -59,11 +65,14 @@ public final class MacLumaController {
 
     public init(
         store: WallpaperStore = WallpaperStore(),
-        videoOptimizer: VideoOptimizer = VideoOptimizer()
+        videoOptimizer: VideoOptimizer = VideoOptimizer(),
+        catalogClient: CatalogClient? = nil
     ) {
         self.store = store
         self.videoOptimizer = videoOptimizer
+        self.catalogClient = catalogClient ?? CatalogClient(cacheDirectory: store.baseDirectory)
         self.staticWallpaperSyncer = StaticWallpaperSyncer(baseDirectory: store.baseDirectory)
+        self.catalog = self.catalogClient.readCachedCatalog()
         let persisted = store.loadState()
         self.wallpapers = persisted.wallpapers
         self.globalWallpaperID = persisted.globalWallpaperID
@@ -452,8 +461,145 @@ public final class MacLumaController {
         }
     }
 
+    public func isInstalled(catalogWallpaperID: String) -> Bool {
+        wallpapers.contains { $0.remoteCatalogID == catalogWallpaperID && $0.fileExists }
+    }
+
+    public func installedWallpaper(forCatalogID catalogID: String) -> WallpaperItem? {
+        wallpapers.first { $0.remoteCatalogID == catalogID && $0.fileExists }
+    }
+
+    public func refreshCatalog() async {
+        guard let baseURL = CatalogURLResolver.normalizedBaseURL(from: settings.catalogServerURL) else {
+            catalogErrorMessage = "Enter a valid catalog server URL (for example, https://macluma.westeurope.cloudapp.azure.com)."
+            return
+        }
+
+        isLoadingCatalog = true
+        catalogErrorMessage = nil
+        defer { isLoadingCatalog = false }
+
+        do {
+            let response = try await catalogClient.fetchCatalog(baseURL: baseURL)
+            catalog = response
+        } catch is CancellationError {
+            // Ignore cancellation
+        } catch {
+            catalogErrorMessage = error.localizedDescription
+        }
+    }
+
+    public func installCatalogWallpaper(_ item: CatalogWallpaper, quality: CatalogQualityPreference) {
+        guard downloadingCatalogIDs[item.id] == nil else { return }
+        guard let baseURL = CatalogURLResolver.normalizedBaseURL(from: settings.catalogServerURL) else {
+            catalogErrorMessage = "Catalog server URL is not configured."
+            return
+        }
+
+        let selected = item.preferredVariant(for: quality)
+        guard let downloadURL = CatalogURLResolver.resolve(selected.variant.url, baseURL: baseURL) else {
+            catalogErrorMessage = "Invalid download URL for \"\(item.title)\"."
+            return
+        }
+
+        catalogErrorMessage = nil
+        downloadingCatalogIDs[item.id] = 0.0
+
+        let client = catalogClient
+        let store = self.store
+        let catalogID = item.id
+        let title = item.title
+        let variantKey = selected.key
+        let expectedSHA256 = selected.variant.sha256
+
+        let progressHandler: @Sendable (Double) -> Void = { [weak self] progress in
+            Task { @MainActor [weak self] in
+                guard let self, self.downloadingCatalogIDs[catalogID] != nil else { return }
+                self.downloadingCatalogIDs[catalogID] = progress
+            }
+        }
+
+        let task = Task { [weak self] in
+            do {
+                let tempURL = try await client.downloadWallpaper(
+                    from: downloadURL,
+                    expectedSHA256: expectedSHA256,
+                    onProgress: progressHandler
+                )
+                defer { try? FileManager.default.removeItem(at: tempURL) }
+
+                let imported = try await store.importVideo(
+                    from: tempURL,
+                    copyToLibrary: true,
+                    preferredName: title,
+                    isOptimizedForBattery: true,
+                    remoteCatalogID: catalogID
+                )
+
+                guard let self else { return }
+                // Replace any previously installed copy of the same catalog wallpaper
+                let staleItems = self.wallpapers.filter { $0.remoteCatalogID == catalogID }
+                for stale in staleItems {
+                    self.store.removeThumbnail(for: stale)
+                    self.store.removeManagedVideo(for: stale)
+                }
+                self.wallpapers.removeAll { $0.remoteCatalogID == catalogID }
+                self.wallpapers.insert(imported, at: 0)
+
+                if self.globalWallpaperID == nil {
+                    self.globalWallpaperID = imported.id
+                    self.applyWallpapersToAllDisplays()
+                    self.reevaluatePlayback()
+                    if self.settings.syncStaticWallpaper {
+                        self.scheduleStaticWallpaperSync()
+                    }
+                }
+                self.persistState()
+                self.downloadingCatalogIDs.removeValue(forKey: catalogID)
+                self.catalogDownloadTasks.removeValue(forKey: catalogID)
+
+                let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+                Task {
+                    await client.reportDownload(
+                        wallpaperID: catalogID,
+                        variant: variantKey,
+                        baseURL: baseURL,
+                        appVersion: appVersion
+                    )
+                }
+            } catch is CancellationError {
+                guard let self else { return }
+                self.downloadingCatalogIDs.removeValue(forKey: catalogID)
+                self.catalogDownloadTasks.removeValue(forKey: catalogID)
+            } catch {
+                guard let self else { return }
+                self.catalogErrorMessage = "Failed to download \"\(title)\": \(error.localizedDescription)"
+                self.downloadingCatalogIDs.removeValue(forKey: catalogID)
+                self.catalogDownloadTasks.removeValue(forKey: catalogID)
+            }
+        }
+
+        catalogDownloadTasks[item.id] = task
+    }
+
+    public func cancelCatalogDownload(id: String) {
+        catalogDownloadTasks[id]?.cancel()
+        catalogDownloadTasks.removeValue(forKey: id)
+        downloadingCatalogIDs.removeValue(forKey: id)
+    }
+
+    public func selectInstalledCatalogWallpaper(id: String) {
+        guard let item = installedWallpaper(forCatalogID: id) else { return }
+        selectGlobalWallpaper(item)
+    }
+
     public func shutdown() {
         cancelOptimization()
+        for task in catalogDownloadTasks.values {
+            task.cancel()
+        }
+        catalogDownloadTasks.removeAll()
+        downloadingCatalogIDs.removeAll()
         playlistScheduler.stop()
         staticSyncTask?.cancel()
         occlusionMonitor?.stop()

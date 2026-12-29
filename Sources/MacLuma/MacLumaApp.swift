@@ -7,6 +7,7 @@ final class MacLumaAppDelegate: NSObject, NSApplicationDelegate {
     let controller = MacLumaController()
     let navigationState = DashboardNavigationState()
     let libraryInteraction = LibraryInteractionState()
+    let discoverInteraction = DiscoverInteractionState()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -34,7 +35,8 @@ struct MacLumaApp: App {
             MainDashboardView(
                 controller: appDelegate.controller,
                 navigationState: appDelegate.navigationState,
-                libraryInteraction: appDelegate.libraryInteraction
+                libraryInteraction: appDelegate.libraryInteraction,
+                discoverInteraction: appDelegate.discoverInteraction
             )
             .frame(minWidth: 760, minHeight: 520)
         }
