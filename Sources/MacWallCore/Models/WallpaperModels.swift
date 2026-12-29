@@ -87,6 +87,37 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     }
 }
 
+public enum AppPauseTrigger: String, Codable, CaseIterable, Identifiable, Sendable {
+    case frontmost
+    case running
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .frontmost: return "Frontmost"
+        case .running: return "Running"
+        }
+    }
+}
+
+public struct AppPauseRule: Identifiable, Codable, Equatable, Hashable, Sendable {
+    public var id: String { bundleIdentifier }
+    public let bundleIdentifier: String
+    public var appName: String
+    public var trigger: AppPauseTrigger
+
+    public init(
+        bundleIdentifier: String,
+        appName: String,
+        trigger: AppPauseTrigger = .frontmost
+    ) {
+        self.bundleIdentifier = bundleIdentifier
+        self.appName = appName
+        self.trigger = trigger
+    }
+}
+
 public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var pauseOnBattery: Bool
     public var pauseBelowBatteryPercent: Int
@@ -102,6 +133,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var scalingMode: VideoScalingMode
     public var syncAcrossDisplays: Bool
     public var launchAtLogin: Bool
+    public var appPauseRules: [AppPauseRule]
 
     public init(
         pauseOnBattery: Bool = false,
@@ -117,7 +149,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         volume: Float = 0.0,
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        appPauseRules: [AppPauseRule] = []
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -133,6 +166,45 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.scalingMode = scalingMode
         self.syncAcrossDisplays = syncAcrossDisplays
         self.launchAtLogin = launchAtLogin
+        self.appPauseRules = appPauseRules
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pauseOnBattery
+        case pauseBelowBatteryPercent
+        case pauseOnLowPowerMode
+        case pauseOnThermalThrottling
+        case pauseWhenOccluded
+        case occlusionThreshold
+        case pauseOnScreenLock
+        case pauseOnDisplaySleep
+        case playbackRate
+        case muteAudio
+        case volume
+        case scalingMode
+        case syncAcrossDisplays
+        case launchAtLogin
+        case appPauseRules
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = PowerOptimizationSettings()
+        self.pauseOnBattery = try container.decodeIfPresent(Bool.self, forKey: .pauseOnBattery) ?? defaults.pauseOnBattery
+        self.pauseBelowBatteryPercent = try container.decodeIfPresent(Int.self, forKey: .pauseBelowBatteryPercent) ?? defaults.pauseBelowBatteryPercent
+        self.pauseOnLowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .pauseOnLowPowerMode) ?? defaults.pauseOnLowPowerMode
+        self.pauseOnThermalThrottling = try container.decodeIfPresent(Bool.self, forKey: .pauseOnThermalThrottling) ?? defaults.pauseOnThermalThrottling
+        self.pauseWhenOccluded = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenOccluded) ?? defaults.pauseWhenOccluded
+        self.occlusionThreshold = try container.decodeIfPresent(Double.self, forKey: .occlusionThreshold) ?? defaults.occlusionThreshold
+        self.pauseOnScreenLock = try container.decodeIfPresent(Bool.self, forKey: .pauseOnScreenLock) ?? defaults.pauseOnScreenLock
+        self.pauseOnDisplaySleep = try container.decodeIfPresent(Bool.self, forKey: .pauseOnDisplaySleep) ?? defaults.pauseOnDisplaySleep
+        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? defaults.playbackRate
+        self.muteAudio = try container.decodeIfPresent(Bool.self, forKey: .muteAudio) ?? defaults.muteAudio
+        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? defaults.volume
+        self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? defaults.scalingMode
+        self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? defaults.syncAcrossDisplays
+        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
+        self.appPauseRules = try container.decodeIfPresent([AppPauseRule].self, forKey: .appPauseRules) ?? defaults.appPauseRules
     }
 }
 

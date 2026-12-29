@@ -29,6 +29,7 @@ public final class MacWallController {
     public let store: WallpaperStore
     private let displayManager: DisplayManager
     private let powerMonitor: PowerMonitor
+    private let appActivityMonitor: AppActivityMonitor
     private var occlusionMonitor: OcclusionMonitor?
 
     public init(store: WallpaperStore = WallpaperStore()) {
@@ -44,6 +45,7 @@ public final class MacWallController {
 
         self.powerMonitor = PowerMonitor()
         self.powerSnapshot = powerMonitor.snapshot
+        self.appActivityMonitor = AppActivityMonitor()
 
         self.occlusionMonitor = OcclusionMonitor(
             displaysProvider: { [weak self] in self?.displays ?? [] },
@@ -75,6 +77,11 @@ public final class MacWallController {
         occlusionMonitor?.onCoverageChanged = { [weak self] coverage in
             guard let self else { return }
             self.occlusionByDisplay = coverage
+            self.reevaluatePlayback()
+        }
+
+        appActivityMonitor.onActivityChanged = { [weak self] in
+            guard let self else { return }
             self.reevaluatePlayback()
         }
     }
@@ -146,6 +153,24 @@ public final class MacWallController {
         }
     }
 
+    public func addAppPauseRule(_ rule: AppPauseRule) {
+        guard !settings.appPauseRules.contains(where: { $0.bundleIdentifier == rule.bundleIdentifier }) else {
+            return
+        }
+        settings.appPauseRules.append(rule)
+    }
+
+    public func removeAppPauseRule(bundleIdentifier: String) {
+        settings.appPauseRules.removeAll { $0.bundleIdentifier == bundleIdentifier }
+    }
+
+    public func updateAppPauseRuleTrigger(bundleIdentifier: String, trigger: AppPauseTrigger) {
+        guard let index = settings.appPauseRules.firstIndex(where: { $0.bundleIdentifier == bundleIdentifier }) else {
+            return
+        }
+        settings.appPauseRules[index].trigger = trigger
+    }
+
     public func importVideos(urls: [URL]) async {
         guard !urls.isEmpty else { return }
         isImporting = true
@@ -211,6 +236,12 @@ public final class MacWallController {
     }
 
     private func reevaluatePlayback() {
+        let matchedRule = AppPauseMatcher.matchingRule(
+            rules: settings.appPauseRules,
+            frontmostBundleID: appActivityMonitor.frontmostBundleID,
+            runningBundleIDs: appActivityMonitor.runningBundleIDs
+        )
+
         for display in displays {
             let wallpaper = assignedWallpaper(forDisplayID: display.id)
             let hasValidWallpaper = wallpaper?.fileExists == true
@@ -221,7 +252,8 @@ public final class MacWallController {
                 isManuallyPaused: isManuallyPaused,
                 power: powerSnapshot,
                 occlusionRatio: coverage,
-                settings: settings
+                settings: settings,
+                matchedPauseAppName: matchedRule?.appName
             )
 
             playbackStateByDisplay[display.id] = state

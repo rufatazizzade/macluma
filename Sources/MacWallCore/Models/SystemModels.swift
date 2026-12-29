@@ -11,6 +11,7 @@ public enum PauseReason: Equatable, Hashable, Sendable {
     case onBattery
     case lowBattery(percent: Int)
     case thermalThrottling
+    case pausedApp(name: String)
     case displayOccluded(coverage: Double)
 
     public var label: String {
@@ -31,6 +32,8 @@ public enum PauseReason: Equatable, Hashable, Sendable {
             return "Battery low (\(percent)%)"
         case .thermalThrottling:
             return "High thermal state"
+        case .pausedApp(let name):
+            return "Paused for \(name)"
         case .displayOccluded(let coverage):
             return "Desktop covered (\(Int((coverage * 100).rounded()))%)"
         }
@@ -46,6 +49,7 @@ public enum PauseReason: Equatable, Hashable, Sendable {
         case .onBattery: return "battery.75percent"
         case .lowBattery: return "battery.25percent"
         case .thermalThrottling: return "thermometer.high"
+        case .pausedApp: return "app.badge.checkmark"
         case .displayOccluded: return "macwindow.on.rectangle"
         }
     }

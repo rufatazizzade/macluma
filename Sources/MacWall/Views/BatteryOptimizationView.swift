@@ -1,8 +1,16 @@
 import SwiftUI
+import AppKit
 import MacWallCore
 
 struct BatteryOptimizationView: View {
     @Bindable var controller: MacWallController
+
+    private static let presetApps: [AppPauseRule] = [
+        AppPauseRule(bundleIdentifier: "us.zoom.xos", appName: "Zoom", trigger: .running),
+        AppPauseRule(bundleIdentifier: "com.apple.dt.Xcode", appName: "Xcode", trigger: .frontmost),
+        AppPauseRule(bundleIdentifier: "com.apple.FinalCut", appName: "Final Cut Pro", trigger: .running),
+        AppPauseRule(bundleIdentifier: "com.valvesoftware.steam", appName: "Steam", trigger: .running)
+    ]
 
     var body: some View {
         Form {
@@ -89,6 +97,111 @@ struct BatteryOptimizationView: View {
                 Toggle("Pause when display sleeps", isOn: $controller.settings.pauseOnDisplaySleep)
             }
 
+            Section("Per-App Pause Rules") {
+                if controller.settings.appPauseRules.isEmpty {
+                    Text("No per-app pause rules configured. Add an app to automatically pause wallpapers while it is frontmost or running.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(controller.settings.appPauseRules) { rule in
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(rule.appName)
+                                    .font(.callout.weight(.medium))
+                                Text(rule.bundleIdentifier)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            Picker(
+                                "",
+                                selection: Binding(
+                                    get: { rule.trigger },
+                                    set: { newTrigger in
+                                        controller.updateAppPauseRuleTrigger(
+                                            bundleIdentifier: rule.bundleIdentifier,
+                                            trigger: newTrigger
+                                        )
+                                    }
+                                )
+                            ) {
+                                ForEach(AppPauseTrigger.allCases) { trigger in
+                                    Text(trigger.displayName).tag(trigger)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 110)
+
+                            Button(role: .destructive) {
+                                controller.removeAppPauseRule(bundleIdentifier: rule.bundleIdentifier)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove rule")
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
+                HStack {
+                    Menu("Add Running App…") {
+                        let runningApps = currentRunningRegularApps()
+                        if runningApps.isEmpty {
+                            Text("No running apps available")
+                        } else {
+                            ForEach(runningApps, id: \.bundleIdentifier) { app in
+                                let alreadyAdded = controller.settings.appPauseRules.contains {
+                                    $0.bundleIdentifier == app.bundleIdentifier
+                                }
+                                Button {
+                                    controller.addAppPauseRule(
+                                        AppPauseRule(
+                                            bundleIdentifier: app.bundleIdentifier,
+                                            appName: app.appName,
+                                            trigger: .frontmost
+                                        )
+                                    )
+                                } label: {
+                                    if alreadyAdded {
+                                        Label(app.appName, systemImage: "checkmark")
+                                    } else {
+                                        Text(app.appName)
+                                    }
+                                }
+                                .disabled(alreadyAdded)
+                            }
+                        }
+
+                        Divider()
+
+                        Section("Quick-Add Presets") {
+                            ForEach(Self.presetApps) { preset in
+                                let alreadyAdded = controller.settings.appPauseRules.contains {
+                                    $0.bundleIdentifier == preset.bundleIdentifier
+                                }
+                                Button {
+                                    controller.addAppPauseRule(preset)
+                                } label: {
+                                    if alreadyAdded {
+                                        Label(preset.appName, systemImage: "checkmark")
+                                    } else {
+                                        Text(preset.appName)
+                                    }
+                                }
+                                .disabled(alreadyAdded)
+                            }
+                        }
+                    }
+                    .menuStyle(.borderedButton)
+                    .fixedSize()
+
+                    Spacer()
+                }
+            }
+
             if !controller.displays.isEmpty {
                 Section("Live Display Coverage") {
                     ForEach(controller.displays) { display in
@@ -112,6 +225,25 @@ struct BatteryOptimizationView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Battery & Power")
+    }
+
+    private func currentRunningRegularApps() -> [(bundleIdentifier: String, appName: String)] {
+        let ownBundleID = Bundle.main.bundleIdentifier
+        var seen = Set<String>()
+        var result: [(bundleIdentifier: String, appName: String)] = []
+
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            guard let bundleID = app.bundleIdentifier,
+                  bundleID != ownBundleID,
+                  !seen.contains(bundleID) else {
+                continue
+            }
+            seen.insert(bundleID)
+            let name = app.localizedName ?? bundleID
+            result.append((bundleIdentifier: bundleID, appName: name))
+        }
+
+        return result.sorted { $0.appName.localizedCaseInsensitiveCompare($1.appName) == .orderedAscending }
     }
 
     private func metricCard(title: String, value: String, icon: String, tint: Color) -> some View {
