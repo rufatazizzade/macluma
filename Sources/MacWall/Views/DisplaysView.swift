@@ -42,6 +42,24 @@ struct DisplaysView: View {
                 }
             }
 
+            Section("Static Wallpaper & Lock Screen") {
+                Toggle("Sync static macOS wallpaper & Lock Screen frame", isOn: $controller.settings.syncStaticWallpaper)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Update macOS Wallpaper Frame")
+                        Text("Extracts a high-resolution still frame so Mission Control, Lock Screen, and sleep transitions match your video.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(controller.isSyncingStaticWallpaper ? "Syncing…" : "Sync Now") {
+                        controller.syncStaticWallpaperNow()
+                    }
+                    .disabled(controller.isSyncingStaticWallpaper || !hasAnyAssignedWallpaper)
+                }
+            }
+
             Section("Connected Displays (\(controller.displays.count))") {
                 ForEach(controller.displays) { display in
                     displayRow(for: display)
@@ -50,6 +68,10 @@ struct DisplaysView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Displays")
+    }
+
+    private var hasAnyAssignedWallpaper: Bool {
+        controller.displays.contains { controller.assignedWallpaper(forDisplayID: $0.id)?.fileExists == true }
     }
 
     private func displayRow(for display: DisplayInfo) -> some View {

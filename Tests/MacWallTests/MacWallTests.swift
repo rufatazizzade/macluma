@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import CoreGraphics
 import Testing
 @testable import MacWallCore
@@ -262,5 +263,85 @@ struct WallpaperStoreTests {
 
         view.updateSettings(scaling: .fill, rate: 1.0, muted: true, volume: 0.0, unloadDelaySeconds: -10)
         #expect(view.unloadDelaySeconds == 0)
+    }
+}
+
+@Suite("Static Wallpaper Syncer & Settings Tests")
+struct StaticWallpaperSyncerTests {
+    @Test func desktopImageOptionsForFill() {
+        let options = StaticWallpaperSyncer.desktopImageOptions(for: .fill)
+        let scaling = (options[.imageScaling] as? NSNumber)?.uintValue
+        let allowClipping = options[.allowClipping] as? Bool
+
+        #expect(scaling == NSImageScaling.scaleProportionallyUpOrDown.rawValue)
+        #expect(allowClipping == true)
+    }
+
+    @Test func desktopImageOptionsForFit() {
+        let options = StaticWallpaperSyncer.desktopImageOptions(for: .fit)
+        let scaling = (options[.imageScaling] as? NSNumber)?.uintValue
+        let allowClipping = options[.allowClipping] as? Bool
+
+        #expect(scaling == NSImageScaling.scaleProportionallyUpOrDown.rawValue)
+        #expect(allowClipping == false)
+    }
+
+    @Test func desktopImageOptionsForStretch() {
+        let options = StaticWallpaperSyncer.desktopImageOptions(for: .stretch)
+        let scaling = (options[.imageScaling] as? NSNumber)?.uintValue
+        let allowClipping = options[.allowClipping] as? Bool
+
+        #expect(scaling == NSImageScaling.scaleAxesIndependently.rawValue)
+        #expect(allowClipping == false)
+    }
+
+    @Test func cachedFrameURLUsesStaticFramesDirectory() {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MacWallSyncTests-\(UUID().uuidString)", isDirectory: true)
+        let syncer = StaticWallpaperSyncer(baseDirectory: tempDir)
+        let id = UUID()
+
+        let url = syncer.cachedFrameURL(for: id)
+        #expect(url.deletingLastPathComponent().lastPathComponent == "StaticFrames")
+        #expect(url.lastPathComponent == "\(id.uuidString).jpg")
+    }
+
+    @Test func powerOptimizationSettingsBackwardCompatibleDecoding() throws {
+        // Legacy JSON payload omitting syncStaticWallpaper
+        let legacyJSON = """
+        {
+          "pauseOnBattery": true,
+          "pauseBelowBatteryPercent": 15,
+          "pauseOnLowPowerMode": true,
+          "pauseOnThermalThrottling": true,
+          "pauseWhenOccluded": true,
+          "occlusionThreshold": 0.85,
+          "pauseOnScreenLock": true,
+          "pauseOnDisplaySleep": true,
+          "playbackRate": 1.0,
+          "muteAudio": true,
+          "volume": 0.0,
+          "scalingMode": "fit",
+          "syncAcrossDisplays": false,
+          "launchAtLogin": true
+        }
+        """.data(using: .utf8)!
+
+        let decoded = try JSONDecoder().decode(PowerOptimizationSettings.self, from: legacyJSON)
+        #expect(decoded.syncStaticWallpaper == true)
+        #expect(decoded.pauseOnBattery == true)
+        #expect(decoded.pauseBelowBatteryPercent == 15)
+        #expect(decoded.scalingMode == .fit)
+        #expect(decoded.syncAcrossDisplays == false)
+        #expect(decoded.launchAtLogin == true)
+    }
+
+    @Test func powerOptimizationSettingsPreservesExplicitSyncStaticWallpaperFalse() throws {
+        var settings = PowerOptimizationSettings()
+        settings.syncStaticWallpaper = false
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(PowerOptimizationSettings.self, from: data)
+        #expect(decoded.syncStaticWallpaper == false)
     }
 }
