@@ -18,7 +18,7 @@ public final class WallpaperStore: @unchecked Sendable {
             self.baseDirectory = baseDirectory
         } else {
             let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            self.baseDirectory = appSupport.appendingPathComponent("MacWall", isDirectory: true)
+            self.baseDirectory = appSupport.appendingPathComponent("MacLuma", isDirectory: true)
         }
         self.thumbnailsDirectory = self.baseDirectory.appendingPathComponent("Thumbnails", isDirectory: true)
         self.videosDirectory = self.baseDirectory.appendingPathComponent("Videos", isDirectory: true)
@@ -65,7 +65,7 @@ public final class WallpaperStore: @unchecked Sendable {
         let videoTracks = try await asset.loadTracks(withMediaType: .video)
         guard let firstTrack = videoTracks.first else {
             throw NSError(
-                domain: "MacWall.Import",
+                domain: "MacLuma.Import",
                 code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "Selected file does not contain a readable video track."]
             )

@@ -16,7 +16,7 @@ public final class StaticWallpaperSyncer: @unchecked Sendable {
             resolvedBase = baseDirectory
         } else {
             let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            resolvedBase = appSupport.appendingPathComponent("MacWall", isDirectory: true)
+            resolvedBase = appSupport.appendingPathComponent("MacLuma", isDirectory: true)
         }
         self.staticFramesDirectory = resolvedBase.appendingPathComponent("StaticFrames", isDirectory: true)
     }

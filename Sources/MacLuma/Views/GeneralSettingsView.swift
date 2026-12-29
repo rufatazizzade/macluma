@@ -1,14 +1,14 @@
 import SwiftUI
 import AppKit
-import MacWallCore
+import MacLumaCore
 
 struct GeneralSettingsView: View {
-    @Bindable var controller: MacWallController
+    @Bindable var controller: MacLumaController
 
     var body: some View {
         Form {
             Section("Startup") {
-                Toggle("Launch MacWall at login", isOn: Binding(
+                Toggle("Launch MacLuma at login", isOn: Binding(
                     get: { controller.settings.launchAtLogin },
                     set: { controller.setLaunchAtLogin($0) }
                 ))
@@ -17,8 +17,8 @@ struct GeneralSettingsView: View {
             Section("Library & Storage") {
                 Toggle(isOn: $controller.settings.copyImportedVideosToLibrary) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Copy imported videos into MacWall Library")
-                        Text("Keeps wallpapers working even if you move or delete the original file. When off, MacWall stores a file bookmark to the original location.")
+                        Text("Copy imported videos into MacLuma Library")
+                        Text("Keeps wallpapers working even if you move or delete the original file. When off, MacLuma stores a file bookmark to the original location.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -43,8 +43,8 @@ struct GeneralSettingsView: View {
             Section("Energy Efficiency Tips") {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Use HEVC (H.265) or H.264 MP4/MOV files so macOS uses Apple Silicon's hardware media decoder.", systemImage: "cpu")
-                    Label("Keep Audio Muted so MacWall disables audio tracks and avoids waking CoreAudio.", systemImage: "speaker.slash")
-                    Label("Display sleep is never blocked by MacWall playback.", systemImage: "moon.zzz")
+                    Label("Keep Audio Muted so MacLuma disables audio tracks and avoids waking CoreAudio.", systemImage: "speaker.slash")
+                    Label("Display sleep is never blocked by MacLuma playback.", systemImage: "moon.zzz")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

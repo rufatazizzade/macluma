@@ -4,7 +4,7 @@ import AppKit
 
 @MainActor
 @Observable
-public final class MacWallController {
+public final class MacLumaController {
     public private(set) var wallpapers: [WallpaperItem] = []
     public private(set) var displays: [DisplayInfo] = []
     public private(set) var globalWallpaperID: UUID?

@@ -1,5 +1,5 @@
 import SwiftUI
-import MacWallCore
+import MacLumaCore
 
 enum DashboardTab: String, CaseIterable, Identifiable {
     case library = "Wallpapers"
@@ -26,12 +26,12 @@ final class DashboardNavigationState {
 }
 
 struct MainDashboardView: View {
-    @Bindable var controller: MacWallController
+    @Bindable var controller: MacLumaController
     @Bindable var navigationState: DashboardNavigationState
     @Bindable var libraryInteraction: LibraryInteractionState
 
     init(
-        controller: MacWallController,
+        controller: MacLumaController,
         navigationState: DashboardNavigationState = DashboardNavigationState(),
         libraryInteraction: LibraryInteractionState = LibraryInteractionState()
     ) {

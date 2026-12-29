@@ -5,17 +5,17 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>MacWall</string>
+    <string>MacLuma</string>
     <key>CFBundleExecutable</key>
-    <string>MacWall</string>
+    <string>MacLuma</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.rufatazizzade.macwall</string>
+    <string>com.rufatazizzade.macluma</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>MacWall</string>
+    <string>MacLuma</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

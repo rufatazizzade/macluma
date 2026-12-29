@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "MacWall",
+    name: "MacLuma",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "MacWall", targets: ["MacWall"])
+        .executable(name: "MacLuma", targets: ["MacLuma"])
     ],
     targets: [
         .target(
-            name: "MacWallCore",
-            path: "Sources/MacWallCore",
+            name: "MacLumaCore",
+            path: "Sources/MacLumaCore",
             linkerSettings: [
                 .linkedFramework("IOKit"),
                 .linkedFramework("AVFoundation"),
@@ -24,9 +24,9 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "MacWall",
-            dependencies: ["MacWallCore"],
-            path: "Sources/MacWall",
+            name: "MacLuma",
+            dependencies: ["MacLumaCore"],
+            path: "Sources/MacLuma",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),
@@ -34,9 +34,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "MacWallTests",
-            dependencies: ["MacWallCore"],
-            path: "Tests/MacWallTests"
+            name: "MacLumaTests",
+            dependencies: ["MacLumaCore"],
+            path: "Tests/MacLumaTests"
         )
     ]
 )

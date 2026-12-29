@@ -67,7 +67,7 @@ public final class VideoOptimizer: @unchecked Sendable {
     public static func defaultOutputDirectory(fileManager: FileManager = .default) -> URL {
         let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return appSupport
-            .appendingPathComponent("MacWall", isDirectory: true)
+            .appendingPathComponent("MacLuma", isDirectory: true)
             .appendingPathComponent("Optimized", isDirectory: true)
     }
 

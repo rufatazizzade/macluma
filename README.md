@@ -1,4 +1,4 @@
-# MacWall
+# MacLuma
 
 A native, battery-optimized live video wallpaper application for macOS (Apple Silicon & Intel, macOS 14+).
 
@@ -27,13 +27,13 @@ A native, battery-optimized live video wallpaper application for macOS (Apple Si
 ```bash
 chmod +x scripts/build_app.sh
 ./scripts/build_app.sh
-open dist/MacWall.app
+open dist/MacLuma.app
 ```
 
 To install into `/Applications`:
 
 ```bash
-cp -R dist/MacWall.app /Applications/
+cp -R dist/MacLuma.app /Applications/
 ```
 
 ## Build DMG Installer
@@ -42,7 +42,7 @@ cp -R dist/MacWall.app /Applications/
 ./scripts/build_dmg.sh
 ```
 
-This builds `dist/MacWall.app` (pass `--skip-build` to reuse an existing build), packages it alongside an `/Applications` symlink into `dist/MacWall-<version>.dmg`, and prints the DMG path and SHA-256 checksum.
+This builds `dist/MacLuma.app` (pass `--skip-build` to reuse an existing build), packages it alongside an `/Applications` symlink into `dist/MacLuma-<version>.dmg`, and prints the DMG path and SHA-256 checksum.
 
 ## Run Unit Tests
 
@@ -60,14 +60,14 @@ swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/us
 
 ```
 Sources/
-├── MacWallCore/
+├── MacLumaCore/
 │   ├── Models/          # WallpaperItem, PowerOptimizationSettings, SystemModels
 │   ├── Storage/         # WallpaperStore (JSON persistence & AVAssetImageGenerator thumbnails)
 │   ├── Engine/          # DesktopWallpaperWindow, VideoWallpaperView, DisplayManager
 │   └── Optimization/    # PowerMonitor (IOKit), OcclusionMonitor, OcclusionCalculator,
-│                        # PlaybackPolicy, LaunchAtLoginManager, MacWallController
-└── MacWall/
-    ├── MacWallApp.swift # MenuBarExtra + Settings Window + AppDelegate
+│                        # PlaybackPolicy, LaunchAtLoginManager, MacLumaController
+└── MacLuma/
+    ├── MacLumaApp.swift # MenuBarExtra + Settings Window + AppDelegate
     └── Views/           # MenuBarPopoverView, MainDashboardView, WallpaperLibraryView,
                          # DisplaysView, BatteryOptimizationView, GeneralSettingsView
 ```

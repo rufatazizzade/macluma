@@ -1,10 +1,10 @@
 import SwiftUI
 import AppKit
-import MacWallCore
+import MacLumaCore
 
 @MainActor
-final class MacWallAppDelegate: NSObject, NSApplicationDelegate {
-    let controller = MacWallController()
+final class MacLumaAppDelegate: NSObject, NSApplicationDelegate {
+    let controller = MacLumaController()
     let navigationState = DashboardNavigationState()
     let libraryInteraction = LibraryInteractionState()
 
@@ -18,8 +18,8 @@ final class MacWallAppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct MacWallApp: App {
-    @NSApplicationDelegateAdaptor(MacWallAppDelegate.self) private var appDelegate
+struct MacLumaApp: App {
+    @NSApplicationDelegateAdaptor(MacLumaAppDelegate.self) private var appDelegate
 
     var body: some Scene {
         MenuBarExtra {
@@ -30,7 +30,7 @@ struct MacWallApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("MacWall", id: "main") {
+        Window("MacLuma", id: "main") {
             MainDashboardView(
                 controller: appDelegate.controller,
                 navigationState: appDelegate.navigationState,

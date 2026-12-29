@@ -1,10 +1,10 @@
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
-import MacWallCore
+import MacLumaCore
 
 struct MenuBarPopoverView: View {
-    @Bindable var controller: MacWallController
+    @Bindable var controller: MacLumaController
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -30,7 +30,7 @@ struct MenuBarPopoverView: View {
                 .foregroundStyle(controller.overallPlaybackState.isPlaying ? .green : .orange)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("MacWall")
+                Text("MacLuma")
                     .font(.headline)
                 Text(controller.overallPlaybackState.statusText)
                     .font(.caption)

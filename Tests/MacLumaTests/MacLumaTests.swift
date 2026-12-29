@@ -3,7 +3,7 @@ import AVFoundation
 import AppKit
 import CoreGraphics
 import Testing
-@testable import MacWallCore
+@testable import MacLumaCore
 
 @Suite("Playback Policy Tests")
 struct PlaybackPolicyTests {
@@ -263,7 +263,7 @@ struct OcclusionCalculatorTests {
 struct WallpaperStoreTests {
     @Test func savesAndLoadsPersistedState() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MacWallTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MacLumaTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         let store = WallpaperStore(baseDirectory: tempDir)
@@ -370,7 +370,7 @@ struct WallpaperStoreTests {
 
     @Test func roundTripsDimmingOpacityInStore() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MacWallTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MacLumaTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         let store = WallpaperStore(baseDirectory: tempDir)
@@ -518,11 +518,11 @@ struct VideoOptimizerTests {
     }
 
     @Test func constructsExpectedOptimizedOutputURL() {
-        let dir = URL(fileURLWithPath: "/tmp/MacWall/Optimized", isDirectory: true)
+        let dir = URL(fileURLWithPath: "/tmp/MacLuma/Optimized", isDirectory: true)
         let id = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
         let url = VideoOptimizer.outputURL(for: id, in: dir)
 
-        #expect(url.path == "/tmp/MacWall/Optimized/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE-hevc30.mp4")
+        #expect(url.path == "/tmp/MacLuma/Optimized/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE-hevc30.mp4")
     }
 
     @Test func decodesLegacySettingsWithoutAppPauseRules() throws {
@@ -681,7 +681,7 @@ struct PlaylistSelectorTests {
 struct CopyToLibraryBookmarkTests {
     @Test func copiesVideoToManagedLibraryAndDeletesOnlyManagedCopies() async throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MacWallCopyTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MacLumaCopyTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -721,7 +721,7 @@ struct CopyToLibraryBookmarkTests {
 
     @Test func resolvesBookmarkAfterFileMovedToNewPath() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MacWallBookmarkTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MacLumaBookmarkTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -1059,7 +1059,7 @@ struct StaticWallpaperSyncerTests {
 
     @Test func cachedFrameURLUsesStaticFramesDirectory() {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MacWallSyncTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MacLumaSyncTests-\(UUID().uuidString)", isDirectory: true)
         let syncer = StaticWallpaperSyncer(baseDirectory: tempDir)
         let id = UUID()
 
@@ -1070,7 +1070,7 @@ struct StaticWallpaperSyncerTests {
 
     @Test func staticWallpaperSyncerSkipsBuiltInShaders() async {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MacWallSyncShaderTests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("MacLumaSyncShaderTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
         let syncer = StaticWallpaperSyncer(baseDirectory: tempDir)
 

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
-import MacWallCore
+import MacLumaCore
 
 @MainActor
 @Observable
@@ -12,10 +12,10 @@ final class LibraryInteractionState {
 }
 
 struct WallpaperLibraryView: View {
-    @Bindable var controller: MacWallController
+    @Bindable var controller: MacLumaController
     @Bindable var interaction: LibraryInteractionState
 
-    init(controller: MacWallController, interaction: LibraryInteractionState = LibraryInteractionState()) {
+    init(controller: MacLumaController, interaction: LibraryInteractionState = LibraryInteractionState()) {
         self.controller = controller
         self.interaction = interaction
     }

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="MacWall"
+APP_NAME="MacLuma"
 DIST_DIR="$ROOT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 INFO_PLIST="$ROOT_DIR/Resources/Info.plist"
@@ -18,7 +18,7 @@ for arg in "$@"; do
             echo "Usage: $0 [--skip-build]"
             echo ""
             echo "Options:"
-            echo "  --skip-build  Skip running scripts/build_app.sh and package existing dist/MacWall.app"
+            echo "  --skip-build  Skip running scripts/build_app.sh and package existing dist/MacLuma.app"
             exit 0
             ;;
         *)
@@ -54,7 +54,7 @@ fi
 mkdir -p "$DIST_DIR"
 DMG_PATH="$DIST_DIR/$APP_NAME-$VERSION.dmg"
 BASE_TMP="${TMPDIR:-/tmp}"
-STAGING_DIR="$(mktemp -d "${BASE_TMP%/}/macwall-dmg.XXXXXX")"
+STAGING_DIR="$(mktemp -d "${BASE_TMP%/}/macluma-dmg.XXXXXX")"
 
 cleanup() {
     rm -rf "$STAGING_DIR"

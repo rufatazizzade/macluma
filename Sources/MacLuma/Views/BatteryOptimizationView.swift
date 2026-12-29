@@ -1,9 +1,9 @@
 import SwiftUI
 import AppKit
-import MacWallCore
+import MacLumaCore
 
 struct BatteryOptimizationView: View {
-    @Bindable var controller: MacWallController
+    @Bindable var controller: MacLumaController
 
     private static let presetApps: [AppPauseRule] = [
         AppPauseRule(bundleIdentifier: "us.zoom.xos", appName: "Zoom", trigger: .running),

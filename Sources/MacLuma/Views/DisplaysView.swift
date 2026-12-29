@@ -1,8 +1,8 @@
 import SwiftUI
-import MacWallCore
+import MacLumaCore
 
 struct DisplaysView: View {
-    @Bindable var controller: MacWallController
+    @Bindable var controller: MacLumaController
 
     var body: some View {
         Form {
@@ -204,13 +204,13 @@ struct DisplaysView: View {
                     get: { assigned?.id },
                     set: { newID in
                         let item = controller.wallpapers.first(where: { $0.id == newID })
-                            ?? MacWallController.builtInShaderWallpapers.first(where: { $0.id == newID })
+                            ?? MacLumaController.builtInShaderWallpapers.first(where: { $0.id == newID })
                         controller.assignWallpaper(item, toDisplay: display.id)
                     }
                 )) {
                     Text("None").tag(UUID?.none)
                     Section("Built-In Metal Shaders") {
-                        ForEach(MacWallController.builtInShaderWallpapers) { item in
+                        ForEach(MacLumaController.builtInShaderWallpapers) { item in
                             Text(item.name).tag(UUID?.some(item.id))
                         }
                     }
