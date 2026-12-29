@@ -8,6 +8,7 @@ import MacWallCore
 final class LibraryInteractionState {
     var isDropTargeted: Bool = false
     var hoveredWallpaperID: UUID? = nil
+    var hoveredShaderPreset: ShaderPreset? = nil
 }
 
 struct WallpaperLibraryView: View {
@@ -43,27 +44,46 @@ struct WallpaperLibraryView: View {
                 .background(Color.orange.opacity(0.12))
             }
 
-            if controller.wallpapers.isEmpty {
-                emptyStateView
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(controller.wallpapers) { item in
-                            WallpaperCardView(
-                                item: item,
-                                isActive: controller.globalWallpaperID == item.id,
-                                isHovering: interaction.hoveredWallpaperID == item.id,
-                                onHoverChanged: { hovering in
-                                    interaction.hoveredWallpaperID = hovering ? item.id : (interaction.hoveredWallpaperID == item.id ? nil : interaction.hoveredWallpaperID)
-                                },
-                                onSelect: { controller.selectGlobalWallpaper(item) },
-                                onReveal: { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) },
-                                onDelete: { controller.removeWallpaper(item) }
-                            )
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    builtInShadersSection
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Video Wallpapers")
+                                .font(.headline)
+                            Spacer()
+                            if !controller.wallpapers.isEmpty {
+                                Text("\(controller.wallpapers.count) imported")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        if controller.wallpapers.isEmpty {
+                            emptyStateView
+                        } else {
+                            LazyVGrid(columns: columns, spacing: 16) {
+                                ForEach(controller.wallpapers) { item in
+                                    WallpaperCardView(
+                                        item: item,
+                                        isActive: controller.globalWallpaperID == item.id,
+                                        isHovering: interaction.hoveredWallpaperID == item.id,
+                                        onHoverChanged: { hovering in
+                                            interaction.hoveredWallpaperID = hovering ? item.id : (interaction.hoveredWallpaperID == item.id ? nil : interaction.hoveredWallpaperID)
+                                        },
+                                        onSelect: { controller.selectGlobalWallpaper(item) },
+                                        onReveal: { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) },
+                                        onDelete: { controller.removeWallpaper(item) }
+                                    )
+                                }
+                            }
                         }
                     }
-                    .padding(20)
                 }
+                .padding(20)
             }
         }
         .overlay {
@@ -91,6 +111,38 @@ struct WallpaperLibraryView: View {
                 } label: {
                     Label("Add Video", systemImage: "plus")
                 }
+            }
+        }
+    }
+
+    private var builtInShadersSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Built-In Metal Shaders (30fps)", systemImage: "sparkles")
+                    .font(.headline)
+                Spacer()
+                Text("Procedural · Zero video files required")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(ShaderPreset.allCases) { preset in
+                        ShaderPresetCardView(
+                            preset: preset,
+                            isActive: controller.globalWallpaperID == preset.stableWallpaperID,
+                            isHovering: interaction.hoveredShaderPreset == preset,
+                            onHoverChanged: { hovering in
+                                interaction.hoveredShaderPreset = hovering ? preset : (interaction.hoveredShaderPreset == preset ? nil : interaction.hoveredShaderPreset)
+                            },
+                            onSelect: {
+                                controller.selectShaderPreset(preset)
+                            }
+                        )
+                    }
+                }
+                .padding(.vertical, 2)
             }
         }
     }
@@ -240,6 +292,80 @@ private struct WallpaperCardView: View {
             RoundedRectangle(cornerRadius: 12)
                 .fill(isHovering ? Color.primary.opacity(0.05) : Color.primary.opacity(0.02))
         )
+        .onHover { hovering in
+            onHoverChanged(hovering)
+        }
+    }
+}
+
+private struct ShaderPresetCardView: View {
+    let preset: ShaderPreset
+    let isActive: Bool
+    let isHovering: Bool
+    let onHoverChanged: (Bool) -> Void
+    let onSelect: () -> Void
+
+    private var gradientColors: [Color] {
+        preset.previewColors.map { Color(red: $0.0, green: $0.1, blue: $0.2) }
+    }
+
+    var body: some View {
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .topTrailing) {
+                    LinearGradient(
+                        colors: gradientColors,
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .frame(width: 196, height: 108)
+                    .overlay(alignment: .bottomLeading) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                                .font(.caption2)
+                            Text("30fps")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .padding(8)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                    if isActive {
+                        Label("Active", systemImage: "checkmark.circle.fill")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(.ultraThickMaterial, in: Capsule())
+                            .foregroundStyle(.green)
+                            .padding(8)
+                    }
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(isActive ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: isActive ? 2.5 : 1)
+                )
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(preset.displayName)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                    Text(preset.subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(isHovering ? Color.primary.opacity(0.05) : Color.primary.opacity(0.02))
+            )
+        }
+        .buttonStyle(.plain)
         .onHover { hovering in
             onHoverChanged(hovering)
         }

@@ -95,6 +95,10 @@ public final class MacWallController {
         return .paused(.noWallpaper)
     }
 
+    public static let builtInShaderWallpapers: [WallpaperItem] = ShaderPreset.allCases.map {
+        WallpaperItem.shader($0)
+    }
+
     public func assignedWallpaper(forDisplayID displayID: String) -> WallpaperItem? {
         let targetID: UUID?
         if settings.syncAcrossDisplays {
@@ -104,6 +108,7 @@ public final class MacWallController {
         }
         guard let targetID else { return nil }
         return wallpapers.first(where: { $0.id == targetID })
+            ?? Self.builtInShaderWallpapers.first(where: { $0.id == targetID })
     }
 
     public func selectGlobalWallpaper(_ item: WallpaperItem?) {
@@ -111,6 +116,10 @@ public final class MacWallController {
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
         persistState()
+    }
+
+    public func selectShaderPreset(_ preset: ShaderPreset) {
+        selectGlobalWallpaper(.shader(preset))
     }
 
     public func assignWallpaper(_ item: WallpaperItem?, toDisplay displayID: String) {

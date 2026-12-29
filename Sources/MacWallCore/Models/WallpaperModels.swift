@@ -25,6 +25,73 @@ public enum VideoScalingMode: String, Codable, CaseIterable, Identifiable, Senda
     }
 }
 
+public enum ShaderPreset: String, Codable, CaseIterable, Identifiable, Sendable {
+    case auroraWave
+    case midnightGradient
+    case solarDrift
+    case oceanPulse
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .auroraWave: return "Aurora Wave"
+        case .midnightGradient: return "Midnight Gradient"
+        case .solarDrift: return "Solar Drift"
+        case .oceanPulse: return "Ocean Pulse"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .auroraWave: return "Flowing northern lights"
+        case .midnightGradient: return "Deep indigo ambient mesh"
+        case .solarDrift: return "Warm golden plasma drift"
+        case .oceanPulse: return "Bioluminescent sea ripples"
+        }
+    }
+
+    public var presetIndex: UInt32 {
+        switch self {
+        case .auroraWave: return 0
+        case .midnightGradient: return 1
+        case .solarDrift: return 2
+        case .oceanPulse: return 3
+        }
+    }
+
+    public var stableWallpaperID: UUID {
+        switch self {
+        case .auroraWave:
+            return UUID(uuidString: "A1000001-0000-4000-8000-000000000001")!
+        case .midnightGradient:
+            return UUID(uuidString: "A1000001-0000-4000-8000-000000000002")!
+        case .solarDrift:
+            return UUID(uuidString: "A1000001-0000-4000-8000-000000000003")!
+        case .oceanPulse:
+            return UUID(uuidString: "A1000001-0000-4000-8000-000000000004")!
+        }
+    }
+
+    public var previewColors: [(Double, Double, Double)] {
+        switch self {
+        case .auroraWave:
+            return [(0.04, 0.12, 0.22), (0.08, 0.72, 0.58), (0.36, 0.24, 0.78)]
+        case .midnightGradient:
+            return [(0.05, 0.06, 0.16), (0.18, 0.12, 0.38), (0.09, 0.26, 0.48)]
+        case .solarDrift:
+            return [(0.16, 0.05, 0.10), (0.86, 0.34, 0.14), (0.98, 0.74, 0.26)]
+        case .oceanPulse:
+            return [(0.02, 0.08, 0.18), (0.04, 0.42, 0.62), (0.12, 0.82, 0.78)]
+        }
+    }
+}
+
+public enum WallpaperKind: Codable, Equatable, Hashable, Sendable {
+    case video
+    case shader(ShaderPreset)
+}
+
 public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendable {
     public let id: UUID
     public var name: String
@@ -35,6 +102,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     public var height: Int
     public var fileSizeBytes: Int64
     public var dateAdded: Date
+    public var kind: WallpaperKind
 
     public init(
         id: UUID = UUID(),
@@ -45,7 +113,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         width: Int = 0,
         height: Int = 0,
         fileSizeBytes: Int64 = 0,
-        dateAdded: Date = Date()
+        dateAdded: Date = Date(),
+        kind: WallpaperKind = .video
     ) {
         self.id = id
         self.name = name
@@ -56,6 +125,58 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.height = height
         self.fileSizeBytes = fileSizeBytes
         self.dateAdded = dateAdded
+        self.kind = kind
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case filePath
+        case thumbnailPath
+        case durationSeconds
+        case width
+        case height
+        case fileSizeBytes
+        case dateAdded
+        case kind
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.filePath = try container.decode(String.self, forKey: .filePath)
+        self.thumbnailPath = try container.decodeIfPresent(String.self, forKey: .thumbnailPath)
+        self.durationSeconds = try container.decode(Double.self, forKey: .durationSeconds)
+        self.width = try container.decode(Int.self, forKey: .width)
+        self.height = try container.decode(Int.self, forKey: .height)
+        self.fileSizeBytes = try container.decode(Int64.self, forKey: .fileSizeBytes)
+        self.dateAdded = try container.decode(Date.self, forKey: .dateAdded)
+        self.kind = try container.decodeIfPresent(WallpaperKind.self, forKey: .kind) ?? .video
+    }
+
+    public static func shader(_ preset: ShaderPreset) -> WallpaperItem {
+        WallpaperItem(
+            id: preset.stableWallpaperID,
+            name: preset.displayName,
+            filePath: "shader://\(preset.rawValue)",
+            dateAdded: Date(timeIntervalSince1970: 0),
+            kind: .shader(preset)
+        )
+    }
+
+    public var isBuiltInShader: Bool {
+        if case .shader = kind {
+            return true
+        }
+        return false
+    }
+
+    public var shaderPreset: ShaderPreset? {
+        if case .shader(let preset) = kind {
+            return preset
+        }
+        return nil
     }
 
     public var fileURL: URL {
@@ -67,10 +188,16 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     }
 
     public var fileExists: Bool {
-        FileManager.default.fileExists(atPath: filePath)
+        if isBuiltInShader {
+            return true
+        }
+        return FileManager.default.fileExists(atPath: filePath)
     }
 
     public var resolutionString: String {
+        if isBuiltInShader {
+            return "Metal · 30fps"
+        }
         guard width > 0, height > 0 else { return "Unknown" }
         return "\(width)×\(height)"
     }

@@ -80,7 +80,7 @@ public final class DisplayManager {
 
         // Clean up windows for disconnected displays
         for (key, window) in windows where !activeKeys.contains(key) {
-            window.videoView.clearVideo()
+            window.clearWallpaper()
             window.orderOut(nil)
             window.close()
             windows.removeValue(forKey: key)
@@ -96,8 +96,14 @@ public final class DisplayManager {
 
     public func setWallpaper(_ wallpaper: WallpaperItem?, forDisplayID id: String, settings: PowerOptimizationSettings) {
         guard let window = windows[id] else { return }
-        if let wallpaper, wallpaper.fileExists {
-            window.videoView.loadVideo(
+        guard let wallpaper, wallpaper.fileExists else {
+            window.clearWallpaper()
+            return
+        }
+
+        switch wallpaper.kind {
+        case .video:
+            window.showVideo(
                 url: wallpaper.fileURL,
                 scaling: settings.scalingMode,
                 rate: settings.playbackRate,
@@ -105,23 +111,19 @@ public final class DisplayManager {
                 volume: settings.volume
             )
             window.orderFrontRegardless()
-        } else {
-            window.videoView.clearVideo()
+        case .shader(let preset):
+            window.showShader(preset, speed: settings.playbackRate)
+            window.orderFrontRegardless()
         }
     }
 
     public func setPlaying(_ playing: Bool, forDisplayID id: String) {
-        windows[id]?.videoView.setPlaying(playing)
+        windows[id]?.setPlaying(playing)
     }
 
     public func updateSettings(_ settings: PowerOptimizationSettings) {
         for window in windows.values {
-            window.videoView.updateSettings(
-                scaling: settings.scalingMode,
-                rate: settings.playbackRate,
-                muted: settings.muteAudio,
-                volume: settings.volume
-            )
+            window.updateSettings(settings)
         }
     }
 
@@ -131,7 +133,7 @@ public final class DisplayManager {
 
     public func teardown() {
         for window in windows.values {
-            window.videoView.clearVideo()
+            window.clearWallpaper()
             window.orderOut(nil)
             window.close()
         }
