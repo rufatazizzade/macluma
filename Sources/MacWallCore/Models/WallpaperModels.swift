@@ -46,6 +46,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
             }
         }
     }
+    public var isOptimizedForBattery: Bool
 
     public static func clampDimmingOpacity(_ value: Double) -> Double {
         guard value.isFinite else { return 0.0 }
@@ -62,7 +63,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         height: Int = 0,
         fileSizeBytes: Int64 = 0,
         dateAdded: Date = Date(),
-        dimmingOpacity: Double = 0.0
+        dimmingOpacity: Double = 0.0,
+        isOptimizedForBattery: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -74,6 +76,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.fileSizeBytes = fileSizeBytes
         self.dateAdded = dateAdded
         self.dimmingOpacity = Self.clampDimmingOpacity(dimmingOpacity)
+        self.isOptimizedForBattery = isOptimizedForBattery
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -87,6 +90,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         case fileSizeBytes
         case dateAdded
         case dimmingOpacity
+        case isOptimizedForBattery
     }
 
     public init(from decoder: Decoder) throws {
@@ -102,6 +106,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.dateAdded = try container.decode(Date.self, forKey: .dateAdded)
         let decodedDimming = try container.decodeIfPresent(Double.self, forKey: .dimmingOpacity) ?? 0.0
         self.dimmingOpacity = Self.clampDimmingOpacity(decodedDimming)
+        self.isOptimizedForBattery = try container.decodeIfPresent(Bool.self, forKey: .isOptimizedForBattery) ?? false
     }
 
     public var fileURL: URL {

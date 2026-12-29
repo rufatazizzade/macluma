@@ -34,16 +34,24 @@ public final class MacWallController {
     public private(set) var isImporting: Bool = false
     public private(set) var isSyncingStaticWallpaper: Bool = false
     public var importErrorMessage: String?
+    public private(set) var optimizingWallpaperID: UUID?
+    public private(set) var optimizationProgress: Double = 0
 
     public let store: WallpaperStore
+    private let videoOptimizer: VideoOptimizer
+    private var optimizationTask: Task<Void, Never>?
     private let displayManager: DisplayManager
     private let powerMonitor: PowerMonitor
     private var occlusionMonitor: OcclusionMonitor?
     private let staticWallpaperSyncer: StaticWallpaperSyncer
     private var staticSyncTask: Task<Void, Never>?
 
-    public init(store: WallpaperStore = WallpaperStore()) {
+    public init(
+        store: WallpaperStore = WallpaperStore(),
+        videoOptimizer: VideoOptimizer = VideoOptimizer()
+    ) {
         self.store = store
+        self.videoOptimizer = videoOptimizer
         self.staticWallpaperSyncer = StaticWallpaperSyncer(baseDirectory: store.baseDirectory)
         let persisted = store.loadState()
         self.wallpapers = persisted.wallpapers
@@ -223,9 +231,92 @@ public final class MacWallController {
         }
     }
 
+    public func optimizeWallpaper(_ item: WallpaperItem) {
+        guard optimizingWallpaperID == nil else { return }
+        guard item.fileExists else {
+            importErrorMessage = "Cannot optimize \"\(item.name)\" because the source file is missing."
+            return
+        }
+
+        importErrorMessage = nil
+        optimizingWallpaperID = item.id
+        optimizationProgress = 0
+
+        let sourceURL = item.fileURL
+        let targetID = item.id
+        let optimizer = videoOptimizer
+
+        let progressHandler: @Sendable (Double) -> Void = { [weak self] progress in
+            Task { @MainActor [weak self] in
+                guard let self, self.optimizingWallpaperID == targetID else { return }
+                self.optimizationProgress = progress
+            }
+        }
+
+        optimizationTask = Task { [weak self] in
+            do {
+                let result = try await optimizer.optimize(
+                    sourceURL: sourceURL,
+                    wallpaperID: targetID,
+                    maxFPS: 30,
+                    onProgress: progressHandler
+                )
+
+                guard let self else { return }
+                if let index = self.wallpapers.firstIndex(where: { $0.id == targetID }) {
+                    self.wallpapers[index].filePath = result.outputURL.path
+                    self.wallpapers[index].width = result.width
+                    self.wallpapers[index].height = result.height
+                    self.wallpapers[index].fileSizeBytes = result.fileSizeBytes
+                    self.wallpapers[index].durationSeconds = result.durationSeconds
+                    self.wallpapers[index].isOptimizedForBattery = true
+
+                    self.applyWallpapersToAllDisplays()
+                    self.reevaluatePlayback()
+                    self.persistState()
+                } else {
+                    try? FileManager.default.removeItem(at: result.outputURL)
+                }
+
+                self.optimizingWallpaperID = nil
+                self.optimizationProgress = 0
+                self.optimizationTask = nil
+            } catch is CancellationError {
+                guard let self else { return }
+                self.optimizingWallpaperID = nil
+                self.optimizationProgress = 0
+                self.optimizationTask = nil
+            } catch let error as VideoOptimizerError where error == .cancelled {
+                guard let self else { return }
+                self.optimizingWallpaperID = nil
+                self.optimizationProgress = 0
+                self.optimizationTask = nil
+            } catch {
+                guard let self else { return }
+                self.importErrorMessage = error.localizedDescription
+                self.optimizingWallpaperID = nil
+                self.optimizationProgress = 0
+                self.optimizationTask = nil
+            }
+        }
+    }
+
+    public func cancelOptimization() {
+        optimizationTask?.cancel()
+        optimizationTask = nil
+        optimizingWallpaperID = nil
+        optimizationProgress = 0
+    }
+
     public func removeWallpaper(_ item: WallpaperItem) {
+        if optimizingWallpaperID == item.id {
+            cancelOptimization()
+        }
         wallpapers.removeAll { $0.id == item.id }
         store.removeThumbnail(for: item)
+        if item.isOptimizedForBattery && item.filePath.hasPrefix(videoOptimizer.outputDirectory.path) {
+            try? FileManager.default.removeItem(atPath: item.filePath)
+        }
         staticWallpaperSyncer.removeCachedFrame(for: item.id)
 
         if globalWallpaperID == item.id {
@@ -244,6 +335,7 @@ public final class MacWallController {
     }
 
     public func shutdown() {
+        cancelOptimization()
         staticSyncTask?.cancel()
         occlusionMonitor?.stop()
         displayManager.teardown()

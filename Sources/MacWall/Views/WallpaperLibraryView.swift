@@ -53,11 +53,16 @@ struct WallpaperLibraryView: View {
                                 item: item,
                                 isActive: controller.globalWallpaperID == item.id,
                                 isHovering: interaction.hoveredWallpaperID == item.id,
+                                isOptimizing: controller.optimizingWallpaperID == item.id,
+                                isAnyOptimizationRunning: controller.optimizingWallpaperID != nil,
+                                optimizationProgress: controller.optimizingWallpaperID == item.id ? controller.optimizationProgress : 0,
                                 onHoverChanged: { hovering in
                                     interaction.hoveredWallpaperID = hovering ? item.id : (interaction.hoveredWallpaperID == item.id ? nil : interaction.hoveredWallpaperID)
                                 },
                                 onSelect: { controller.selectGlobalWallpaper(item) },
                                 onDimmingChanged: { controller.updateDimmingOpacity($0, for: item.id) },
+                                onOptimize: { controller.optimizeWallpaper(item) },
+                                onCancelOptimize: { controller.cancelOptimization() },
                                 onReveal: { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) },
                                 onDelete: { controller.removeWallpaper(item) }
                             )
@@ -171,9 +176,14 @@ private struct WallpaperCardView: View {
     let item: WallpaperItem
     let isActive: Bool
     let isHovering: Bool
+    let isOptimizing: Bool
+    let isAnyOptimizationRunning: Bool
+    let optimizationProgress: Double
     let onHoverChanged: (Bool) -> Void
     let onSelect: () -> Void
     let onDimmingChanged: (Double) -> Void
+    let onOptimize: () -> Void
+    let onCancelOptimize: () -> Void
     let onReveal: () -> Void
     let onDelete: () -> Void
 
@@ -191,6 +201,15 @@ private struct WallpaperCardView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                 HStack(spacing: 6) {
+                    if item.isOptimizedForBattery {
+                        Label("Optimized", systemImage: "leaf.fill")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(.ultraThickMaterial, in: Capsule())
+                            .foregroundStyle(.mint)
+                    }
+
                     if isActive {
                         Label("Active", systemImage: "checkmark.circle.fill")
                             .font(.caption2.weight(.semibold))
@@ -210,6 +229,26 @@ private struct WallpaperCardView: View {
                     }
                 }
                 .padding(8)
+
+                if isOptimizing {
+                    VStack(spacing: 8) {
+                        ProgressView(value: optimizationProgress)
+                            .progressViewStyle(.linear)
+                            .tint(.accentColor)
+                            .frame(maxWidth: 160)
+
+                        Text("Optimizing \(Int((optimizationProgress * 100).rounded()))%")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+
+                        Button("Cancel", action: onCancelOptimize)
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                }
             }
             .overlay(alignment: .bottomLeading) {
                 if item.dimmingOpacity > 0 {
@@ -243,6 +282,12 @@ private struct WallpaperCardView: View {
 
                 Menu {
                     Button("Set as Wallpaper", action: onSelect)
+                    if isOptimizing {
+                        Button("Cancel Optimization", action: onCancelOptimize)
+                    } else {
+                        Button("Optimize for Battery (HEVC 30fps)", action: onOptimize)
+                            .disabled(isAnyOptimizationRunning || item.isOptimizedForBattery || !item.fileExists)
+                    }
                     Button("Reveal in Finder", action: onReveal)
                     Divider()
                     Button("Remove from Library", role: .destructive, action: onDelete)
