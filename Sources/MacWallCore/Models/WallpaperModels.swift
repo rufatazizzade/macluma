@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import QuartzCore
 
 public enum VideoScalingMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case fill
@@ -17,6 +18,14 @@ public enum VideoScalingMode: String, Codable, CaseIterable, Identifiable, Senda
     }
 
     public var videoGravity: AVLayerVideoGravity {
+        switch self {
+        case .fill: return .resizeAspectFill
+        case .fit: return .resizeAspect
+        case .stretch: return .resize
+        }
+    }
+
+    public var contentsGravity: CALayerContentsGravity {
         switch self {
         case .fill: return .resizeAspectFill
         case .fit: return .resizeAspect
@@ -154,6 +163,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var syncAcrossDisplays: Bool
     public var syncStaticWallpaper: Bool
     public var launchAtLogin: Bool
+    public var unloadPlayerAfterPauseSeconds: Int
 
     public init(
         pauseOnBattery: Bool = false,
@@ -170,7 +180,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
         syncStaticWallpaper: Bool = true,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        unloadPlayerAfterPauseSeconds: Int = 120
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -187,6 +198,26 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.syncAcrossDisplays = syncAcrossDisplays
         self.syncStaticWallpaper = syncStaticWallpaper
         self.launchAtLogin = launchAtLogin
+        self.unloadPlayerAfterPauseSeconds = unloadPlayerAfterPauseSeconds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pauseOnBattery
+        case pauseBelowBatteryPercent
+        case pauseOnLowPowerMode
+        case pauseOnThermalThrottling
+        case pauseWhenOccluded
+        case occlusionThreshold
+        case pauseOnScreenLock
+        case pauseOnDisplaySleep
+        case playbackRate
+        case muteAudio
+        case volume
+        case scalingMode
+        case syncAcrossDisplays
+        case syncStaticWallpaper
+        case launchAtLogin
+        case unloadPlayerAfterPauseSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -207,6 +238,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? defaults.syncAcrossDisplays
         self.syncStaticWallpaper = try container.decodeIfPresent(Bool.self, forKey: .syncStaticWallpaper) ?? defaults.syncStaticWallpaper
         self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
+        self.unloadPlayerAfterPauseSeconds = try container.decodeIfPresent(Int.self, forKey: .unloadPlayerAfterPauseSeconds) ?? defaults.unloadPlayerAfterPauseSeconds
     }
 }
 

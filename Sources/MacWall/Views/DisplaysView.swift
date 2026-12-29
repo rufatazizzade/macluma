@@ -76,6 +76,7 @@ struct DisplaysView: View {
 
     private func displayRow(for display: DisplayInfo) -> some View {
         let state = controller.playbackStateByDisplay[display.id] ?? .paused(.noWallpaper)
+        let isMemoryUnloaded = controller.memoryUnloadedByDisplay[display.id] ?? false
         let coverage = controller.occlusionByDisplay[display.id] ?? 0.0
         let assigned = controller.assignedWallpaper(forDisplayID: display.id)
 
@@ -96,6 +97,14 @@ struct DisplaysView: View {
                                 .padding(.vertical, 2)
                                 .background(Color.accentColor.opacity(0.15), in: Capsule())
                                 .foregroundStyle(Color.accentColor)
+                        }
+                        if isMemoryUnloaded {
+                            Text("RAM Freed")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.green.opacity(0.15), in: Capsule())
+                                .foregroundStyle(Color.green)
                         }
                     }
                     Text("\(display.resolutionText) · Coverage \(Int((coverage * 100).rounded()))%")

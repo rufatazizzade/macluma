@@ -8,6 +8,7 @@ public final class DisplayManager {
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
 
     public var onDisplaysChanged: (([DisplayInfo]) -> Void)?
+    public var onMemoryUnloadStateChanged: ((String, Bool) -> Void)?
 
     public init() {
         refreshDisplays()
@@ -73,6 +74,9 @@ public final class DisplayManager {
                 existingWindow.orderFrontRegardless()
             } else {
                 let window = DesktopWallpaperWindow(screen: screen, displayID: cgID)
+                window.videoView.onMemoryUnloadStateChanged = { [weak self] unloaded in
+                    self?.onMemoryUnloadStateChanged?(key, unloaded)
+                }
                 window.orderFrontRegardless()
                 windows[key] = window
             }
@@ -103,7 +107,8 @@ public final class DisplayManager {
                 rate: settings.playbackRate,
                 muted: settings.muteAudio,
                 volume: settings.volume,
-                dimmingOpacity: wallpaper.dimmingOpacity
+                dimmingOpacity: wallpaper.dimmingOpacity,
+                unloadDelaySeconds: settings.unloadPlayerAfterPauseSeconds
             )
             window.orderFrontRegardless()
         } else {
@@ -119,13 +124,18 @@ public final class DisplayManager {
         windows[id]?.videoView.setPlaying(playing)
     }
 
+    public func isMemoryUnloaded(forDisplayID id: String) -> Bool {
+        windows[id]?.videoView.isMemoryUnloaded ?? false
+    }
+
     public func updateSettings(_ settings: PowerOptimizationSettings) {
         for window in windows.values {
             window.videoView.updateSettings(
                 scaling: settings.scalingMode,
                 rate: settings.playbackRate,
                 muted: settings.muteAudio,
-                volume: settings.volume
+                volume: settings.volume,
+                unloadDelaySeconds: settings.unloadPlayerAfterPauseSeconds
             )
         }
     }

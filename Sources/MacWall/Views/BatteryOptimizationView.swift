@@ -89,6 +89,27 @@ struct BatteryOptimizationView: View {
                 Toggle("Pause when display sleeps", isOn: $controller.settings.pauseOnDisplaySleep)
             }
 
+            Section("Memory Optimization") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Unload video memory after pause")
+                        Text(unloadDelayDescription(controller.settings.unloadPlayerAfterPauseSeconds))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Picker("", selection: $controller.settings.unloadPlayerAfterPauseSeconds) {
+                        Text("Off").tag(0)
+                        Text("30s").tag(30)
+                        Text("1 min").tag(60)
+                        Text("2 min").tag(120)
+                        Text("5 min").tag(300)
+                    }
+                    .labelsHidden()
+                    .frame(width: 100)
+                }
+            }
+
             if !controller.displays.isEmpty {
                 Section("Live Display Coverage") {
                     ForEach(controller.displays) { display in
@@ -112,6 +133,19 @@ struct BatteryOptimizationView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Battery & Power")
+    }
+
+    private func unloadDelayDescription(_ seconds: Int) -> String {
+        switch seconds {
+        case ...0:
+            return "Disabled — video player remains loaded while paused"
+        case 1..<60:
+            return "Replace paused video with a static freeze-frame after \(seconds)s to free RAM & GPU memory"
+        default:
+            let minutes = seconds / 60
+            let label = minutes == 1 ? "1 minute" : "\(minutes) minutes"
+            return "Replace paused video with a static freeze-frame after \(label) to free RAM & GPU memory"
+        }
     }
 
     private func metricCard(title: String, value: String, icon: String, tint: Color) -> some View {
