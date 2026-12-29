@@ -13,6 +13,7 @@ public final class MacWallController {
         didSet {
             guard settings != oldValue else { return }
             displayManager.updateSettings(settings)
+            updatePlaylistScheduler()
             applyWallpapersToAllDisplays()
             reevaluatePlayback()
             persistState()
@@ -20,6 +21,7 @@ public final class MacWallController {
     }
 
     public private(set) var powerSnapshot: PowerSnapshot
+    public private(set) var isDarkMode: Bool
     public private(set) var occlusionByDisplay: [String: Double] = [:]
     public private(set) var playbackStateByDisplay: [String: PlaybackState] = [:]
     public private(set) var isManuallyPaused: Bool = false
@@ -29,6 +31,8 @@ public final class MacWallController {
     public let store: WallpaperStore
     private let displayManager: DisplayManager
     private let powerMonitor: PowerMonitor
+    private let appearanceMonitor: AppearanceMonitor
+    private let playlistScheduler: PlaylistScheduler
     private var occlusionMonitor: OcclusionMonitor?
 
     public init(store: WallpaperStore = WallpaperStore()) {
@@ -45,12 +49,17 @@ public final class MacWallController {
         self.powerMonitor = PowerMonitor()
         self.powerSnapshot = powerMonitor.snapshot
 
+        self.appearanceMonitor = AppearanceMonitor()
+        self.isDarkMode = appearanceMonitor.isDarkMode
+        self.playlistScheduler = PlaylistScheduler()
+
         self.occlusionMonitor = OcclusionMonitor(
             displaysProvider: { [weak self] in self?.displays ?? [] },
             ownWindowsProvider: { [weak self] in self?.displayManager.ownWindowNumbers() ?? [] }
         )
 
         wireCallbacks()
+        updatePlaylistScheduler()
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
     }
@@ -69,7 +78,21 @@ public final class MacWallController {
             self.powerSnapshot = snapshot
             let asleepOrLocked = snapshot.isDisplayAsleep || snapshot.isScreenLocked
             self.occlusionMonitor?.setSuspended(asleepOrLocked)
+            self.updatePlaylistScheduler()
             self.reevaluatePlayback()
+        }
+
+        appearanceMonitor.onAppearanceChanged = { [weak self] isDark in
+            guard let self else { return }
+            self.isDarkMode = isDark
+            if self.settings.appearanceSyncEnabled {
+                self.applyWallpapersToAllDisplays()
+                self.reevaluatePlayback()
+            }
+        }
+
+        playlistScheduler.onAdvance = { [weak self] in
+            self?.advancePlaylistNow()
         }
 
         occlusionMonitor?.onCoverageChanged = { [weak self] coverage in
@@ -96,6 +119,13 @@ public final class MacWallController {
     }
 
     public func assignedWallpaper(forDisplayID displayID: String) -> WallpaperItem? {
+        if settings.appearanceSyncEnabled {
+            let appearanceID = isDarkMode ? settings.darkModeWallpaperID : settings.lightModeWallpaperID
+            if let appearanceID, let match = wallpapers.first(where: { $0.id == appearanceID }) {
+                return match
+            }
+        }
+
         let targetID: UUID?
         if settings.syncAcrossDisplays {
             targetID = globalWallpaperID
@@ -104,6 +134,27 @@ public final class MacWallController {
         }
         guard let targetID else { return nil }
         return wallpapers.first(where: { $0.id == targetID })
+    }
+
+    public func advancePlaylistNow() {
+        guard !wallpapers.isEmpty else { return }
+        let validIDs = Set(wallpapers.map(\.id))
+        let configuredIDs = settings.playlistWallpaperIDs.filter { validIDs.contains($0) }
+        let effectivePlaylist = configuredIDs.isEmpty ? wallpapers.map(\.id) : configuredIDs
+
+        guard let nextID = PlaylistSelector.nextWallpaperID(
+            current: globalWallpaperID,
+            playlist: effectivePlaylist,
+            shuffle: settings.playlistShuffle
+        ) else {
+            return
+        }
+
+        globalWallpaperID = nextID
+        playlistScheduler.resetTimer()
+        applyWallpapersToAllDisplays()
+        reevaluatePlayback()
+        persistState()
     }
 
     public func selectGlobalWallpaper(_ item: WallpaperItem?) {
@@ -191,6 +242,15 @@ public final class MacWallController {
         for (displayID, assignedID) in perDisplayAssignments where assignedID == item.id {
             perDisplayAssignments.removeValue(forKey: displayID)
         }
+        if settings.lightModeWallpaperID == item.id {
+            settings.lightModeWallpaperID = nil
+        }
+        if settings.darkModeWallpaperID == item.id {
+            settings.darkModeWallpaperID = nil
+        }
+        if settings.playlistWallpaperIDs.contains(item.id) {
+            settings.playlistWallpaperIDs.removeAll { $0 == item.id }
+        }
 
         applyWallpapersToAllDisplays()
         reevaluatePlayback()
@@ -198,9 +258,20 @@ public final class MacWallController {
     }
 
     public func shutdown() {
+        playlistScheduler.stop()
         occlusionMonitor?.stop()
         displayManager.teardown()
         persistState()
+    }
+
+    private func updatePlaylistScheduler() {
+        let asleepOrLocked = powerSnapshot.isDisplayAsleep || powerSnapshot.isScreenLocked
+        let shouldRun = settings.playlistEnabled && !settings.appearanceSyncEnabled
+        playlistScheduler.configure(
+            enabled: shouldRun,
+            intervalMinutes: settings.playlistIntervalMinutes,
+            suspended: asleepOrLocked
+        )
     }
 
     private func applyWallpapersToAllDisplays() {

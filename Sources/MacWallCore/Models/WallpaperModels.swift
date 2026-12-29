@@ -102,6 +102,13 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var scalingMode: VideoScalingMode
     public var syncAcrossDisplays: Bool
     public var launchAtLogin: Bool
+    public var appearanceSyncEnabled: Bool
+    public var lightModeWallpaperID: UUID?
+    public var darkModeWallpaperID: UUID?
+    public var playlistEnabled: Bool
+    public var playlistIntervalMinutes: Int
+    public var playlistShuffle: Bool
+    public var playlistWallpaperIDs: [UUID]
 
     public init(
         pauseOnBattery: Bool = false,
@@ -117,7 +124,14 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         volume: Float = 0.0,
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        appearanceSyncEnabled: Bool = false,
+        lightModeWallpaperID: UUID? = nil,
+        darkModeWallpaperID: UUID? = nil,
+        playlistEnabled: Bool = false,
+        playlistIntervalMinutes: Int = 15,
+        playlistShuffle: Bool = false,
+        playlistWallpaperIDs: [UUID] = []
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -133,6 +147,38 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.scalingMode = scalingMode
         self.syncAcrossDisplays = syncAcrossDisplays
         self.launchAtLogin = launchAtLogin
+        self.appearanceSyncEnabled = appearanceSyncEnabled
+        self.lightModeWallpaperID = lightModeWallpaperID
+        self.darkModeWallpaperID = darkModeWallpaperID
+        self.playlistEnabled = playlistEnabled
+        self.playlistIntervalMinutes = playlistIntervalMinutes
+        self.playlistShuffle = playlistShuffle
+        self.playlistWallpaperIDs = playlistWallpaperIDs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pauseOnBattery = try container.decodeIfPresent(Bool.self, forKey: .pauseOnBattery) ?? false
+        self.pauseBelowBatteryPercent = try container.decodeIfPresent(Int.self, forKey: .pauseBelowBatteryPercent) ?? 20
+        self.pauseOnLowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .pauseOnLowPowerMode) ?? true
+        self.pauseOnThermalThrottling = try container.decodeIfPresent(Bool.self, forKey: .pauseOnThermalThrottling) ?? true
+        self.pauseWhenOccluded = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenOccluded) ?? true
+        self.occlusionThreshold = try container.decodeIfPresent(Double.self, forKey: .occlusionThreshold) ?? 0.90
+        self.pauseOnScreenLock = try container.decodeIfPresent(Bool.self, forKey: .pauseOnScreenLock) ?? true
+        self.pauseOnDisplaySleep = try container.decodeIfPresent(Bool.self, forKey: .pauseOnDisplaySleep) ?? true
+        self.playbackRate = try container.decodeIfPresent(Float.self, forKey: .playbackRate) ?? 1.0
+        self.muteAudio = try container.decodeIfPresent(Bool.self, forKey: .muteAudio) ?? true
+        self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? 0.0
+        self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? .fill
+        self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? true
+        self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        self.appearanceSyncEnabled = try container.decodeIfPresent(Bool.self, forKey: .appearanceSyncEnabled) ?? false
+        self.lightModeWallpaperID = try container.decodeIfPresent(UUID.self, forKey: .lightModeWallpaperID)
+        self.darkModeWallpaperID = try container.decodeIfPresent(UUID.self, forKey: .darkModeWallpaperID)
+        self.playlistEnabled = try container.decodeIfPresent(Bool.self, forKey: .playlistEnabled) ?? false
+        self.playlistIntervalMinutes = try container.decodeIfPresent(Int.self, forKey: .playlistIntervalMinutes) ?? 15
+        self.playlistShuffle = try container.decodeIfPresent(Bool.self, forKey: .playlistShuffle) ?? false
+        self.playlistWallpaperIDs = try container.decodeIfPresent([UUID].self, forKey: .playlistWallpaperIDs) ?? []
     }
 }
 
