@@ -196,6 +196,13 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var launchAtLogin: Bool
     public var unloadPlayerAfterPauseSeconds: Int
     public var appPauseRules: [AppPauseRule]
+    public var appearanceSyncEnabled: Bool
+    public var lightModeWallpaperID: UUID?
+    public var darkModeWallpaperID: UUID?
+    public var playlistEnabled: Bool
+    public var playlistIntervalMinutes: Int
+    public var playlistShuffle: Bool
+    public var playlistWallpaperIDs: [UUID]
 
     public init(
         pauseOnBattery: Bool = false,
@@ -214,7 +221,14 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         syncStaticWallpaper: Bool = true,
         launchAtLogin: Bool = false,
         unloadPlayerAfterPauseSeconds: Int = 120,
-        appPauseRules: [AppPauseRule] = []
+        appPauseRules: [AppPauseRule] = [],
+        appearanceSyncEnabled: Bool = false,
+        lightModeWallpaperID: UUID? = nil,
+        darkModeWallpaperID: UUID? = nil,
+        playlistEnabled: Bool = false,
+        playlistIntervalMinutes: Int = 15,
+        playlistShuffle: Bool = false,
+        playlistWallpaperIDs: [UUID] = []
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -233,6 +247,13 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.launchAtLogin = launchAtLogin
         self.unloadPlayerAfterPauseSeconds = unloadPlayerAfterPauseSeconds
         self.appPauseRules = appPauseRules
+        self.appearanceSyncEnabled = appearanceSyncEnabled
+        self.lightModeWallpaperID = lightModeWallpaperID
+        self.darkModeWallpaperID = darkModeWallpaperID
+        self.playlistEnabled = playlistEnabled
+        self.playlistIntervalMinutes = playlistIntervalMinutes
+        self.playlistShuffle = playlistShuffle
+        self.playlistWallpaperIDs = playlistWallpaperIDs
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -253,6 +274,13 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         case launchAtLogin
         case unloadPlayerAfterPauseSeconds
         case appPauseRules
+        case appearanceSyncEnabled
+        case lightModeWallpaperID
+        case darkModeWallpaperID
+        case playlistEnabled
+        case playlistIntervalMinutes
+        case playlistShuffle
+        case playlistWallpaperIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -275,6 +303,13 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
         self.unloadPlayerAfterPauseSeconds = try container.decodeIfPresent(Int.self, forKey: .unloadPlayerAfterPauseSeconds) ?? defaults.unloadPlayerAfterPauseSeconds
         self.appPauseRules = try container.decodeIfPresent([AppPauseRule].self, forKey: .appPauseRules) ?? defaults.appPauseRules
+        self.appearanceSyncEnabled = try container.decodeIfPresent(Bool.self, forKey: .appearanceSyncEnabled) ?? defaults.appearanceSyncEnabled
+        self.lightModeWallpaperID = try container.decodeIfPresent(UUID.self, forKey: .lightModeWallpaperID)
+        self.darkModeWallpaperID = try container.decodeIfPresent(UUID.self, forKey: .darkModeWallpaperID)
+        self.playlistEnabled = try container.decodeIfPresent(Bool.self, forKey: .playlistEnabled) ?? defaults.playlistEnabled
+        self.playlistIntervalMinutes = try container.decodeIfPresent(Int.self, forKey: .playlistIntervalMinutes) ?? defaults.playlistIntervalMinutes
+        self.playlistShuffle = try container.decodeIfPresent(Bool.self, forKey: .playlistShuffle) ?? defaults.playlistShuffle
+        self.playlistWallpaperIDs = try container.decodeIfPresent([UUID].self, forKey: .playlistWallpaperIDs) ?? defaults.playlistWallpaperIDs
     }
 }
 

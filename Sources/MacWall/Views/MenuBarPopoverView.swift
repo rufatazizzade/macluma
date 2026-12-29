@@ -40,6 +40,18 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
+            if controller.wallpapers.count > 1 && !controller.settings.appearanceSyncEnabled {
+                Button {
+                    controller.advancePlaylistNow()
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                        .frame(width: 14, height: 14)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Next Wallpaper")
+            }
+
             Button {
                 controller.toggleManualPause()
             } label: {

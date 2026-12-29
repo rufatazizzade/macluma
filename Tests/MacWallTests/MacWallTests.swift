@@ -550,6 +550,131 @@ struct VideoOptimizerTests {
         #expect(decoded.pauseBelowBatteryPercent == 15)
         #expect(decoded.appPauseRules.isEmpty)
     }
+
+    @Test func decodesLegacyPowerOptimizationSettingsWithDefaults() throws {
+        let legacyJSON = """
+        {
+            "pauseOnBattery": true,
+            "pauseBelowBatteryPercent": 15,
+            "pauseOnLowPowerMode": false,
+            "pauseOnThermalThrottling": true,
+            "pauseWhenOccluded": false,
+            "occlusionThreshold": 0.75,
+            "pauseOnScreenLock": true,
+            "pauseOnDisplaySleep": false,
+            "playbackRate": 0.5,
+            "muteAudio": false,
+            "volume": 0.4,
+            "scalingMode": "fit",
+            "syncAcrossDisplays": false,
+            "launchAtLogin": true
+        }
+        """
+
+        let data = try #require(legacyJSON.data(using: .utf8))
+        let decoded = try JSONDecoder().decode(PowerOptimizationSettings.self, from: data)
+
+        #expect(decoded.pauseOnBattery == true)
+        #expect(decoded.pauseBelowBatteryPercent == 15)
+        #expect(decoded.scalingMode == .fit)
+        #expect(decoded.launchAtLogin == true)
+
+        // Newly added fields fall back to defaults
+        #expect(decoded.appearanceSyncEnabled == false)
+        #expect(decoded.lightModeWallpaperID == nil)
+        #expect(decoded.darkModeWallpaperID == nil)
+        #expect(decoded.playlistEnabled == false)
+        #expect(decoded.playlistIntervalMinutes == 15)
+        #expect(decoded.playlistShuffle == false)
+        #expect(decoded.playlistWallpaperIDs.isEmpty)
+    }
+
+    @Test func roundTripsAppearanceAndPlaylistSettings() throws {
+        let lightID = UUID()
+        let darkID = UUID()
+        let playlistIDs = [UUID(), UUID(), UUID()]
+
+        var settings = PowerOptimizationSettings()
+        settings.appearanceSyncEnabled = true
+        settings.lightModeWallpaperID = lightID
+        settings.darkModeWallpaperID = darkID
+        settings.playlistEnabled = true
+        settings.playlistIntervalMinutes = 30
+        settings.playlistShuffle = true
+        settings.playlistWallpaperIDs = playlistIDs
+
+        let encoded = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(PowerOptimizationSettings.self, from: encoded)
+
+        #expect(decoded == settings)
+        #expect(decoded.lightModeWallpaperID == lightID)
+        #expect(decoded.darkModeWallpaperID == darkID)
+        #expect(decoded.playlistIntervalMinutes == 30)
+        #expect(decoded.playlistShuffle == true)
+        #expect(decoded.playlistWallpaperIDs == playlistIDs)
+    }
+}
+
+@Suite("Playlist Selector Tests")
+struct PlaylistSelectorTests {
+    @Test func returnsNilForEmptyPlaylist() {
+        let next = PlaylistSelector.nextWallpaperID(
+            current: UUID(),
+            playlist: [],
+            shuffle: false
+        )
+        #expect(next == nil)
+
+        let nextShuffled = PlaylistSelector.nextWallpaperID(
+            current: nil,
+            playlist: [],
+            shuffle: true
+        )
+        #expect(nextShuffled == nil)
+    }
+
+    @Test func returnsSingleItemForSingleElementPlaylist() {
+        let only = UUID()
+        #expect(PlaylistSelector.nextWallpaperID(current: nil, playlist: [only], shuffle: false) == only)
+        #expect(PlaylistSelector.nextWallpaperID(current: only, playlist: [only], shuffle: false) == only)
+        #expect(PlaylistSelector.nextWallpaperID(current: only, playlist: [only], shuffle: true) == only)
+    }
+
+    @Test func advancesSequentiallyWithWrapAround() {
+        let a = UUID()
+        let b = UUID()
+        let c = UUID()
+        let list = [a, b, c]
+
+        #expect(PlaylistSelector.nextWallpaperID(current: nil, playlist: list, shuffle: false) == a)
+        #expect(PlaylistSelector.nextWallpaperID(current: UUID(), playlist: list, shuffle: false) == a)
+        #expect(PlaylistSelector.nextWallpaperID(current: a, playlist: list, shuffle: false) == b)
+        #expect(PlaylistSelector.nextWallpaperID(current: b, playlist: list, shuffle: false) == c)
+        #expect(PlaylistSelector.nextWallpaperID(current: c, playlist: list, shuffle: false) == a)
+    }
+
+    @Test func shuffleAvoidsImmediateRepeat() {
+        let a = UUID()
+        let b = UUID()
+        let c = UUID()
+        let list = [a, b, c]
+
+        for idx in 0..<10 {
+            let next = PlaylistSelector.nextWallpaperID(
+                current: a,
+                playlist: list,
+                shuffle: true,
+                randomIndex: { count in idx % count }
+            )
+            #expect(next != nil)
+            #expect(next != a)
+            #expect(next == b || next == c)
+        }
+
+        // Deterministic selection from remaining candidates [b, c]
+        #expect(PlaylistSelector.nextWallpaperID(current: a, playlist: list, shuffle: true, randomIndex: { _ in 0 }) == b)
+        #expect(PlaylistSelector.nextWallpaperID(current: a, playlist: list, shuffle: true, randomIndex: { _ in 1 }) == c)
+    }
 }
 
 @Suite("Static Wallpaper Syncer & Settings Tests")

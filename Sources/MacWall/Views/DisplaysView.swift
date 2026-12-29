@@ -42,6 +42,68 @@ struct DisplaysView: View {
                 }
             }
 
+            Section("Day / Night (Appearance Sync)") {
+                HStack {
+                    Toggle("Switch wallpaper with Light & Dark Mode", isOn: $controller.settings.appearanceSyncEnabled)
+                    Spacer()
+                    Label(
+                        controller.isDarkMode ? "Dark Mode" : "Light Mode",
+                        systemImage: controller.isDarkMode ? "moon.stars.fill" : "sun.max.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                if controller.settings.appearanceSyncEnabled {
+                    Picker("Light Mode Wallpaper", selection: $controller.settings.lightModeWallpaperID) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(controller.wallpapers) { item in
+                            Text(item.name).tag(UUID?.some(item.id))
+                        }
+                    }
+
+                    Picker("Dark Mode Wallpaper", selection: $controller.settings.darkModeWallpaperID) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(controller.wallpapers) { item in
+                            Text(item.name).tag(UUID?.some(item.id))
+                        }
+                    }
+                }
+            }
+
+            Section("Playlist Rotation") {
+                Toggle("Rotate wallpapers automatically", isOn: $controller.settings.playlistEnabled)
+                    .disabled(controller.settings.appearanceSyncEnabled)
+
+                if controller.settings.appearanceSyncEnabled {
+                    Text("Playlist rotation is paused while Day / Night Appearance Sync is enabled.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if controller.settings.playlistEnabled {
+                    Picker("Rotation Interval", selection: $controller.settings.playlistIntervalMinutes) {
+                        Text("Every 5 minutes").tag(5)
+                        Text("Every 15 minutes").tag(15)
+                        Text("Every 30 minutes").tag(30)
+                        Text("Every 60 minutes").tag(60)
+                    }
+
+                    Toggle("Shuffle order", isOn: $controller.settings.playlistShuffle)
+
+                    HStack {
+                        Text(playlistScopeDescription)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            controller.advancePlaylistNow()
+                        } label: {
+                            Label("Next Wallpaper", systemImage: "forward.end.fill")
+                        }
+                        .disabled(controller.wallpapers.count < 2)
+                    }
+                }
+            }
+
             Section("Static Wallpaper & Lock Screen") {
                 Toggle("Sync static macOS wallpaper & Lock Screen frame", isOn: $controller.settings.syncStaticWallpaper)
 
@@ -68,6 +130,14 @@ struct DisplaysView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Displays")
+    }
+
+    private var playlistScopeDescription: String {
+        let configuredCount = controller.settings.playlistWallpaperIDs.count
+        if configuredCount == 0 {
+            return "Rotates through all \(controller.wallpapers.count) library wallpapers"
+        }
+        return "Rotating \(configuredCount) selected wallpaper\(configuredCount == 1 ? "" : "s")"
     }
 
     private var hasAnyAssignedWallpaper: Bool {
