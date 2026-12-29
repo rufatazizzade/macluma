@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 import CoreGraphics
 import Testing
 @testable import MacWallCore
@@ -194,5 +195,87 @@ struct WallpaperStoreTests {
         #expect(loaded.globalWallpaperID == item.id)
         #expect(loaded.perDisplayAssignments["main"] == item.id)
         #expect(loaded.settings == settings)
+    }
+
+    @Test func decodesLegacyWallpaperItemWithoutIsOptimizedForBattery() throws {
+        let legacyJSON = """
+        {
+            "id": "11111111-2222-3333-4444-555555555555",
+            "name": "Legacy Video",
+            "filePath": "/tmp/legacy.mp4",
+            "thumbnailPath": null,
+            "durationSeconds": 15.0,
+            "width": 1920,
+            "height": 1080,
+            "fileSizeBytes": 4200000,
+            "dateAdded": "2026-01-01T00:00:00Z"
+        }
+        """
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let item = try decoder.decode(WallpaperItem.self, from: Data(legacyJSON.utf8))
+
+        #expect(item.name == "Legacy Video")
+        #expect(item.isOptimizedForBattery == false)
+    }
+
+    @Test func roundTripsWallpaperItemOptimizationFlag() throws {
+        let item = WallpaperItem(
+            name: "Optimized Aurora",
+            filePath: "/tmp/aurora-hevc30.mp4",
+            durationSeconds: 20.0,
+            width: 3840,
+            height: 2160,
+            fileSizeBytes: 8_000_000,
+            dateAdded: Date(timeIntervalSince1970: 1_767_225_600),
+            isOptimizedForBattery: true
+        )
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let data = try encoder.encode(item)
+        let decoded = try decoder.decode(WallpaperItem.self, from: data)
+
+        #expect(decoded.isOptimizedForBattery == true)
+        #expect(decoded == item)
+    }
+}
+
+@Suite("Video Optimizer Tests")
+struct VideoOptimizerTests {
+    @Test func selects1080pPresetForStandardAndHDResolutions() {
+        #expect(VideoOptimizer.recommendedPreset(width: 1920, height: 1080) == AVAssetExportPresetHEVC1920x1080)
+        #expect(VideoOptimizer.recommendedPreset(width: 1280, height: 720) == AVAssetExportPresetHEVC1920x1080)
+        #expect(VideoOptimizer.recommendedPreset(width: 1080, height: 1920) == AVAssetExportPresetHEVC1920x1080)
+        #expect(VideoOptimizer.recommendedPreset(width: 0, height: 0) == AVAssetExportPresetHEVC1920x1080)
+    }
+
+    @Test func selects4KPresetForResolutionsAbove1080p() {
+        #expect(VideoOptimizer.recommendedPreset(width: 3840, height: 2160) == AVAssetExportPresetHEVC3840x2160)
+        #expect(VideoOptimizer.recommendedPreset(width: 2560, height: 1440) == AVAssetExportPresetHEVC3840x2160)
+        #expect(VideoOptimizer.recommendedPreset(width: 2160, height: 3840) == AVAssetExportPresetHEVC3840x2160)
+    }
+
+    @Test func computesTargetFrameDurationForMaxFPS() {
+        let defaultDuration = VideoOptimizer.targetFrameDuration()
+        #expect(defaultDuration == CMTime(value: 1, timescale: 30))
+
+        let fps24 = VideoOptimizer.targetFrameDuration(maxFPS: 24)
+        #expect(fps24 == CMTime(value: 1, timescale: 24))
+
+        let clamped = VideoOptimizer.targetFrameDuration(maxFPS: 0)
+        #expect(clamped == CMTime(value: 1, timescale: 1))
+    }
+
+    @Test func constructsExpectedOptimizedOutputURL() {
+        let dir = URL(fileURLWithPath: "/tmp/MacWall/Optimized", isDirectory: true)
+        let id = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+        let url = VideoOptimizer.outputURL(for: id, in: dir)
+
+        #expect(url.path == "/tmp/MacWall/Optimized/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE-hevc30.mp4")
     }
 }
