@@ -21,115 +21,140 @@ struct WallpaperLibraryView: View {
     }
 
     private let columns = [
-        GridItem(.adaptive(minimum: 210, maximum: 260), spacing: 16)
+        GridItem(.adaptive(minimum: 200, maximum: 300), spacing: 18)
     ]
+
+    private var activeVideoWallpaper: WallpaperItem? {
+        guard let id = controller.globalWallpaperID else { return nil }
+        return controller.wallpapers.first(where: { $0.id == id })
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if let error = controller.importErrorMessage {
-                HStack {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    Text(error)
-                        .font(.caption)
-                    Spacer()
-                    Button("Dismiss") {
-                        controller.importErrorMessage = nil
-                    }
-                    .buttonStyle(.link)
-                    .font(.caption)
+                MLNotice(message: error) {
+                    controller.importErrorMessage = nil
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.12))
             }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    builtInShadersSection
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Video Wallpapers")
-                                .font(.headline)
-                            Spacer()
-                            if !controller.wallpapers.isEmpty {
-                                Text("\(controller.wallpapers.count) imported")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+            MLPage {
+                MLPageHeader(
+                    title: "Library",
+                    subtitle: librarySubtitle
+                ) {
+                    HStack(spacing: 10) {
+                        if controller.isImporting {
+                            ProgressView()
+                                .controlSize(.small)
                         }
 
-                        if controller.wallpapers.isEmpty {
-                            emptyStateView
-                        } else {
-                            LazyVGrid(columns: columns, spacing: 16) {
-                                ForEach(controller.wallpapers) { item in
-                                    WallpaperCardView(
-                                        item: item,
-                                        isActive: controller.globalWallpaperID == item.id,
-                                        isHovering: interaction.hoveredWallpaperID == item.id,
-                                        isOptimizing: controller.optimizingWallpaperID == item.id,
-                                        isAnyOptimizationRunning: controller.optimizingWallpaperID != nil,
-                                        optimizationProgress: controller.optimizingWallpaperID == item.id ? controller.optimizationProgress : 0,
-                                        onHoverChanged: { hovering in
-                                            interaction.hoveredWallpaperID = hovering ? item.id : (interaction.hoveredWallpaperID == item.id ? nil : interaction.hoveredWallpaperID)
-                                        },
-                                        onSelect: { controller.selectGlobalWallpaper(item) },
-                                        onDimmingChanged: { controller.updateDimmingOpacity($0, for: item.id) },
-                                        onOptimize: { controller.optimizeWallpaper(item) },
-                                        onCancelOptimize: { controller.cancelOptimization() },
-                                        onReveal: { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) },
-                                        onDelete: { controller.removeWallpaper(item) }
-                                    )
-                                }
+                        Button {
+                            presentVideoPicker()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("Add Video")
+                            }
+                        }
+                        .buttonStyle(.mlPrimaryCompact)
+                    }
+                }
+
+                builtInShadersSection
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Your Videos")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(ML.ink)
+                        Spacer()
+                        if let active = activeVideoWallpaper {
+                            HStack(spacing: 8) {
+                                Image(systemName: "sun.min")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(ML.inkSecondary)
+                                Text("Dimming")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(ML.inkSecondary)
+                                Slider(
+                                    value: Binding(
+                                        get: { active.dimmingOpacity },
+                                        set: { controller.updateDimmingOpacity($0, for: active.id) }
+                                    ),
+                                    in: WallpaperItem.dimmingOpacityRange
+                                )
+                                .controlSize(.mini)
+                                .frame(width: 100)
+                                .accessibilityLabel("Dimming for \(active.name)")
+                                Text("\(Int((active.dimmingOpacity * 100).rounded()))%")
+                                    .font(.system(size: 11).monospacedDigit())
+                                    .foregroundStyle(ML.inkSecondary)
+                                    .frame(width: 28, alignment: .trailing)
+                            }
+                        }
+                    }
+
+                    if controller.wallpapers.isEmpty {
+                        emptyStateView
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 20) {
+                            ForEach(controller.wallpapers) { item in
+                                WallpaperCardView(
+                                    item: item,
+                                    isActive: controller.globalWallpaperID == item.id,
+                                    isHovering: interaction.hoveredWallpaperID == item.id,
+                                    isOptimizing: controller.optimizingWallpaperID == item.id,
+                                    isAnyOptimizationRunning: controller.optimizingWallpaperID != nil,
+                                    optimizationProgress: controller.optimizingWallpaperID == item.id ? controller.optimizationProgress : 0,
+                                    onHoverChanged: { hovering in
+                                        interaction.hoveredWallpaperID = hovering ? item.id : (interaction.hoveredWallpaperID == item.id ? nil : interaction.hoveredWallpaperID)
+                                    },
+                                    onSelect: { controller.selectGlobalWallpaper(item) },
+                                    onDimmingChanged: { controller.updateDimmingOpacity($0, for: item.id) },
+                                    onOptimize: { controller.optimizeWallpaper(item) },
+                                    onCancelOptimize: { controller.cancelOptimization() },
+                                    onReveal: { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) },
+                                    onDelete: { controller.removeWallpaper(item) }
+                                )
                             }
                         }
                     }
                 }
-                .padding(20)
             }
         }
         .overlay {
             if interaction.isDropTargeted {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
-                    .background(Color.accentColor.opacity(0.08).clipShape(RoundedRectangle(cornerRadius: 12)))
-                    .padding(12)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(ML.accent, style: StrokeStyle(lineWidth: 2.5, dash: [8]))
+                    .background(ML.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(16)
                     .allowsHitTesting(false)
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $interaction.isDropTargeted) { providers in
             handleDrop(providers: providers)
         }
-        .navigationTitle("Wallpapers")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if controller.isImporting {
-                    ProgressView()
-                        .controlSize(.small)
-                }
+    }
 
-                Button {
-                    presentVideoPicker()
-                } label: {
-                    Label("Add Video", systemImage: "plus")
-                }
-            }
+    private var librarySubtitle: String {
+        if controller.wallpapers.isEmpty {
+            return "Import videos or pick a built-in gradient"
         }
+        let count = controller.wallpapers.count
+        return "\(count) video wallpaper\(count == 1 ? "" : "s") saved on this Mac"
     }
 
     private var builtInShadersSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Built-In Metal Shaders (30fps)", systemImage: "sparkles")
-                    .font(.headline)
+                Text("Built-In Motion")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ML.ink)
                 Spacer()
-                Text("Procedural · Zero video files required")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("Smooth gradients · No files needed")
+                    .font(.system(size: 11))
+                    .foregroundStyle(ML.inkSecondary)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -154,31 +179,29 @@ struct WallpaperLibraryView: View {
     }
 
     private var emptyStateView: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(systemName: "film.stack")
-                .font(.system(size: 46))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 32))
+                .foregroundStyle(ML.inkMuted)
 
-            Text("No Video Wallpapers Yet")
-                .font(.title2.weight(.semibold))
+            Text("No Videos Yet")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(ML.ink)
 
-            Text("Drop .mp4 or .mov files here, or click Add Video to import.\nHEVC (H.265) and H.264 videos use Apple Silicon hardware decoding for minimal battery use.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text("Drop .mp4 or .mov files anywhere here, or click Add Video to import.")
+                .font(.system(size: 13))
+                .foregroundStyle(ML.inkSecondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 380)
 
-            Button {
+            Button("Import Videos…") {
                 presentVideoPicker()
-            } label: {
-                Label("Import Video Wallpapers", systemImage: "plus.circle.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.mlPrimary)
             .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(32)
+        .frame(maxWidth: .infinity)
+        .mlCard(padding: 36)
     }
 
     private func presentVideoPicker() {
@@ -243,41 +266,26 @@ private struct WallpaperCardView: View {
         Int((item.dimmingOpacity * 100).rounded())
     }
 
+    private static let dimmingPresets: [Double] = [0.0, 0.15, 0.30, 0.45, 0.60, 0.75]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 9) {
             ZStack(alignment: .topTrailing) {
-                ThumbnailImageView(path: item.thumbnailPath)
-                    .overlay(Color.black.opacity(item.dimmingOpacity))
-                    .frame(height: 126)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                HStack(spacing: 6) {
-                    if item.isOptimizedForBattery {
-                        Label("Optimized", systemImage: "leaf.fill")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(.ultraThickMaterial, in: Capsule())
-                            .foregroundStyle(.mint)
+                Color.clear
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .overlay {
+                        ThumbnailImageView(path: item.thumbnailPath)
+                            .overlay(Color.black.opacity(item.dimmingOpacity))
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: ML.artRadius, style: .continuous))
 
-                    if isActive {
-                        Label("Active", systemImage: "checkmark.circle.fill")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(.ultraThickMaterial, in: Capsule())
-                            .foregroundStyle(.green)
-                    }
-
+                HStack(spacing: 5) {
                     if !item.fileExists {
-                        Label("Missing", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(.red.opacity(0.85), in: Capsule())
-                            .foregroundStyle(.white)
+                        MLArtBadge(text: "Missing", systemImage: "exclamationmark.triangle.fill")
+                    } else if isActive {
+                        MLArtBadge(text: "Playing", systemImage: "checkmark")
+                    } else if item.isOptimizedForBattery {
+                        MLArtBadge(text: "Optimized")
                     }
                 }
                 .padding(8)
@@ -286,101 +294,105 @@ private struct WallpaperCardView: View {
                     VStack(spacing: 8) {
                         ProgressView(value: optimizationProgress)
                             .progressViewStyle(.linear)
-                            .tint(.accentColor)
-                            .frame(maxWidth: 160)
+                            .tint(.white)
+                            .frame(maxWidth: 140)
 
                         Text("Optimizing \(Int((optimizationProgress * 100).rounded()))%")
-                            .font(.caption.weight(.semibold))
+                            .font(.system(size: 11, weight: .semibold).monospacedDigit())
                             .foregroundStyle(.white)
 
                         Button("Cancel", action: onCancelOptimize)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.mlLightPill)
                             .controlSize(.mini)
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    .background(
+                        Color.black.opacity(0.58),
+                        in: RoundedRectangle(cornerRadius: ML.artRadius, style: .continuous)
+                    )
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                if item.dimmingOpacity > 0 {
-                    Label("\(dimmingPercent)%", systemImage: "sun.min.fill")
-                        .font(.caption2.weight(.semibold).monospacedDigit())
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(.ultraThickMaterial, in: Capsule())
-                        .foregroundStyle(.primary)
+                if item.dimmingOpacity > 0 && !isOptimizing {
+                    MLArtBadge(text: "Dim \(dimmingPercent)%")
                         .padding(8)
                         .allowsHitTesting(false)
                 }
             }
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isActive ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: isActive ? 2.5 : 1)
+                RoundedRectangle(cornerRadius: ML.artRadius, style: .continuous)
+                    .strokeBorder(
+                        isActive ? ML.ink.opacity(0.65) : (isHovering ? ML.ink.opacity(0.18) : ML.hairline),
+                        lineWidth: isActive ? 2 : 1
+                    )
             )
             .onTapGesture(perform: onSelect)
 
-            HStack(alignment: .top) {
+            HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name)
-                        .font(.callout.weight(.medium))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ML.ink)
                         .lineLimit(1)
-                    Text("\(item.resolutionString) · \(item.formattedDuration) · \(item.formattedFileSize)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Text("\(item.resolutionString) · \(item.formattedFileSize)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(ML.inkSecondary)
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Menu {
-                    Button("Set as Wallpaper", action: onSelect)
-                    if isOptimizing {
-                        Button("Cancel Optimization", action: onCancelOptimize)
-                    } else {
-                        Button("Optimize for Battery (HEVC 30fps)", action: onOptimize)
-                            .disabled(isAnyOptimizationRunning || item.isOptimizedForBattery || !item.fileExists)
-                    }
-                    Button("Reveal in Finder", action: onReveal)
-                    Divider()
-                    Button("Remove from Library", role: .destructive, action: onDelete)
+                    cardMenuItems
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(.secondary)
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(ML.inkSecondary)
+                        .frame(width: 24, height: 24)
+                        .background(isHovering ? ML.elevated : Color.clear, in: Circle())
                 }
                 .menuStyle(.borderlessButton)
-                .frame(width: 22)
+                .menuIndicator(.hidden)
+                .frame(width: 24, height: 24)
             }
+            .padding(.horizontal, 2)
+        }
+        .contextMenu {
+            cardMenuItems
+        }
+        .onHover(perform: onHoverChanged)
+    }
 
-            HStack(spacing: 6) {
-                Image(systemName: "sun.min")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .help("Dimming Overlay")
+    @ViewBuilder
+    private var cardMenuItems: some View {
+        Button("Set as Wallpaper", action: onSelect)
 
-                Slider(
-                    value: Binding(
-                        get: { item.dimmingOpacity },
-                        set: { onDimmingChanged($0) }
-                    ),
-                    in: WallpaperItem.dimmingOpacityRange
-                )
-                .controlSize(.mini)
-                .accessibilityLabel("Dimming for \(item.name)")
-
-                Text("\(dimmingPercent)%")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 30, alignment: .trailing)
+        Menu("Dimming (\(dimmingPercent)%)") {
+            ForEach(Self.dimmingPresets, id: \.self) { level in
+                let label = "\(Int((level * 100).rounded()))%"
+                Button {
+                    onDimmingChanged(level)
+                } label: {
+                    if abs(item.dimmingOpacity - level) < 0.03 {
+                        Label(label, systemImage: "checkmark")
+                    } else {
+                        Text(label)
+                    }
+                }
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isHovering ? Color.primary.opacity(0.05) : Color.primary.opacity(0.02))
-        )
-        .onHover { hovering in
-            onHoverChanged(hovering)
+
+        if isOptimizing {
+            Button("Cancel Optimization", action: onCancelOptimize)
+        } else {
+            Button("Optimize for Battery (HEVC 30fps)", action: onOptimize)
+                .disabled(isAnyOptimizationRunning || item.isOptimizedForBattery || !item.fileExists)
         }
+
+        Button("Reveal in Finder", action: onReveal)
+        Divider()
+        Button("Remove from Library", role: .destructive, action: onDelete)
     }
 }
 
@@ -404,56 +416,36 @@ private struct ShaderPresetCardView: View {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
-                    .frame(width: 196, height: 108)
-                    .overlay(alignment: .bottomLeading) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
-                                .font(.caption2)
-                            Text("30fps")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        .foregroundStyle(.white.opacity(0.9))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(.black.opacity(0.35), in: Capsule())
-                        .padding(8)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .frame(width: 192, height: 108)
+                    .clipShape(RoundedRectangle(cornerRadius: ML.artRadius, style: .continuous))
 
                     if isActive {
-                        Label("Active", systemImage: "checkmark.circle.fill")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(.ultraThickMaterial, in: Capsule())
-                            .foregroundStyle(.green)
+                        MLArtBadge(text: "Playing", systemImage: "checkmark")
                             .padding(8)
                     }
                 }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(isActive ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: isActive ? 2.5 : 1)
+                    RoundedRectangle(cornerRadius: ML.artRadius, style: .continuous)
+                        .strokeBorder(
+                            isActive ? ML.ink.opacity(0.65) : (isHovering ? ML.ink.opacity(0.18) : ML.hairline),
+                            lineWidth: isActive ? 2 : 1
+                        )
                 )
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(preset.displayName)
-                        .font(.callout.weight(.medium))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ML.ink)
                         .lineLimit(1)
                     Text(preset.subtitle)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(ML.inkSecondary)
                         .lineLimit(1)
                 }
+                .padding(.horizontal, 2)
             }
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isHovering ? Color.primary.opacity(0.05) : Color.primary.opacity(0.02))
-            )
         }
         .buttonStyle(.plain)
-        .onHover { hovering in
-            onHoverChanged(hovering)
-        }
+        .onHover(perform: onHoverChanged)
     }
 }

@@ -38,8 +38,9 @@ struct MacLumaApp: App {
                 libraryInteraction: appDelegate.libraryInteraction,
                 discoverInteraction: appDelegate.discoverInteraction
             )
-            .frame(minWidth: 760, minHeight: 520)
+            .frame(minWidth: 820, minHeight: 560)
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 880, height: 580)
         .windowResizability(.contentMinSize)
     }

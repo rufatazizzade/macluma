@@ -2,11 +2,11 @@ import SwiftUI
 import MacLumaCore
 
 enum DashboardTab: String, CaseIterable, Identifiable {
-    case library = "Wallpapers"
+    case library = "Library"
     case discover = "Discover"
     case displays = "Displays"
-    case battery = "Battery & Power"
-    case general = "General"
+    case battery = "Battery"
+    case general = "Settings"
 
     var id: String { rawValue }
 
@@ -45,59 +45,111 @@ struct MainDashboardView: View {
         self.discoverInteraction = discoverInteraction
     }
 
+    private var nowPlayingItem: WallpaperItem? {
+        guard let id = controller.globalWallpaperID else { return nil }
+        return controller.wallpapers.first(where: { $0.id == id })
+            ?? MacLumaController.builtInShaderWallpapers.first(where: { $0.id == id })
+    }
+
     var body: some View {
-        NavigationSplitView {
-            List(DashboardTab.allCases, selection: $navigationState.selectedTab) { tab in
-                Label(tab.rawValue, systemImage: tab.symbol)
-                    .tag(tab)
-            }
-            .listStyle(.sidebar)
-            .safeAreaInset(edge: .bottom) {
-                sidebarStatusCard
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 240)
-        } detail: {
-            switch navigationState.selectedTab {
-            case .library:
-                WallpaperLibraryView(controller: controller, interaction: libraryInteraction)
-            case .discover:
-                DiscoverView(controller: controller, interaction: discoverInteraction)
-            case .displays:
-                DisplaysView(controller: controller)
-            case .battery:
-                BatteryOptimizationView(controller: controller)
-            case .general:
-                GeneralSettingsView(controller: controller)
-            }
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 216)
+                .background(ML.surface)
+            Rectangle().fill(ML.hairline).frame(width: 1)
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .mlCanvas()
+        }
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch navigationState.selectedTab {
+        case .library:
+            WallpaperLibraryView(controller: controller, interaction: libraryInteraction)
+        case .discover:
+            DiscoverView(controller: controller, interaction: discoverInteraction)
+        case .displays:
+            DisplaysView(controller: controller)
+        case .battery:
+            BatteryOptimizationView(controller: controller)
+        case .general:
+            GeneralSettingsView(controller: controller)
         }
     }
 
-    private var sidebarStatusCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(controller.overallPlaybackState.isPlaying ? Color.green : Color.orange)
-                    .frame(width: 8, height: 8)
-                Text(controller.overallPlaybackState.isPlaying ? "Active" : "Paused")
-                    .font(.caption.weight(.semibold))
-                Spacer()
-                Button {
-                    controller.toggleManualPause()
-                } label: {
-                    Image(systemName: controller.isManuallyPaused ? "play.fill" : "pause.fill")
-                        .font(.caption2)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-            }
+    private static let sidebarOrder: [DashboardTab] = [.discover, .library, .displays, .battery, .general]
 
-            Text(controller.overallPlaybackState.statusText)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("MacLuma")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(ML.ink)
+                .padding(.horizontal, 20)
+                .padding(.top, 48)
+                .padding(.bottom, 18)
+
+            VStack(spacing: 2) {
+                ForEach(Self.sidebarOrder) { tab in
+                    let selected = navigationState.selectedTab == tab
+                    Button {
+                        navigationState.selectedTab = tab
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: tab.symbol)
+                                .font(.system(size: 13))
+                                .frame(width: 18)
+                            Text(tab.rawValue)
+                                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                            Spacer()
+                        }
+                        .foregroundStyle(selected ? ML.ink : ML.inkSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(
+                            selected ? ML.elevated : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10)
+
+            Spacer()
+
+            nowPlayingCard
+                .padding(12)
+        }
+    }
+
+    private var nowPlayingCard: some View {
+        let playing = controller.overallPlaybackState.isPlaying
+        return HStack(spacing: 10) {
+            Group {
+                if let item = nowPlayingItem, !item.isBuiltInShader {
+                    ThumbnailImageView(path: item.thumbnailPath)
+                } else {
+                    LinearGradient(colors: [ML.elevated, ML.hairline], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+            .frame(width: 44, height: 28)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(nowPlayingItem?.name ?? "No wallpaper")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ML.ink)
+                    .lineLimit(1)
+                MLStatusDot(text: playing ? "Playing" : "Paused", color: playing ? ML.active : ML.paused)
+            }
+            Spacer(minLength: 0)
         }
         .padding(10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .padding(10)
+        .background(ML.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ML.hairline, lineWidth: 1))
     }
 }
