@@ -13,50 +13,74 @@ struct BatteryOptimizationView: View {
     ]
 
     var body: some View {
-        Form {
-            Section("Live System Power Telemetry") {
-                HStack(spacing: 12) {
-                    metricCard(
-                        title: "Power Source",
-                        value: controller.powerSnapshot.isOnBattery ? "Battery" : "AC Adapter",
-                        icon: controller.powerSnapshot.isOnBattery ? "battery.75percent" : "bolt.fill",
-                        tint: controller.powerSnapshot.isOnBattery ? .orange : .green
-                    )
-                    metricCard(
-                        title: "Battery Level",
-                        value: controller.powerSnapshot.batteryPercent.map { "\($0)%" } ?? "N/A",
-                        icon: "battery.100percent",
-                        tint: .blue
-                    )
-                    metricCard(
-                        title: "Low Power Mode",
-                        value: controller.powerSnapshot.isLowPowerMode ? "Enabled" : "Off",
-                        icon: "leaf.fill",
-                        tint: controller.powerSnapshot.isLowPowerMode ? .yellow : .secondary
-                    )
-                    metricCard(
-                        title: "Thermal State",
-                        value: controller.powerSnapshot.thermalLabel,
-                        icon: "thermometer.medium",
-                        tint: controller.powerSnapshot.thermalState == .nominal ? .green : .orange
-                    )
+        MLPage {
+            MLPageHeader(
+                title: "Battery",
+                subtitle: "Automatically pause motion to save power and memory"
+            )
+
+            summaryCard
+
+            MLSectionCard(title: "Playback Rules") {
+                MLToggleRow(
+                    title: "Pause on battery",
+                    detail: "Keep wallpapers still whenever your Mac is unplugged",
+                    isOn: $controller.settings.pauseOnBattery
+                )
+
+                MLToggleRow(
+                    title: "Pause in Low Power Mode",
+                    detail: "Follow macOS Low Power Mode automatically",
+                    isOn: $controller.settings.pauseOnLowPowerMode
+                )
+
+                MLToggleRow(
+                    title: "Pause when apps cover desktop",
+                    detail: "Stop playback while windows hide your wallpaper",
+                    isOn: $controller.settings.pauseWhenOccluded
+                )
+
+                if controller.settings.pauseWhenOccluded {
+                    MLRow(
+                        title: "Coverage threshold",
+                        detail: "Pause once windows cover at least \(Int((controller.settings.occlusionThreshold * 100).rounded()))% of a display"
+                    ) {
+                        HStack(spacing: 8) {
+                            Slider(value: $controller.settings.occlusionThreshold, in: 0.50...1.0, step: 0.05)
+                                .controlSize(.small)
+                                .frame(width: 120)
+                            Text("\(Int((controller.settings.occlusionThreshold * 100).rounded()))%")
+                                .font(.system(size: 12).monospacedDigit())
+                                .foregroundStyle(ML.inkSecondary)
+                                .frame(width: 34, alignment: .trailing)
+                        }
+                    }
                 }
-                .padding(.vertical, 4)
+
+                MLRow(
+                    title: "Save memory while paused",
+                    detail: unloadDelayDescription(controller.settings.unloadPlayerAfterPauseSeconds)
+                ) {
+                    Picker("", selection: $controller.settings.unloadPlayerAfterPauseSeconds) {
+                        Text("Off").tag(0)
+                        Text("30s").tag(30)
+                        Text("1 min").tag(60)
+                        Text("2 min").tag(120)
+                        Text("5 min").tag(300)
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 96)
+                }
             }
 
-            Section("Battery & Thermal Rules") {
-                Toggle("Pause whenever running on battery", isOn: $controller.settings.pauseOnBattery)
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Pause below battery percentage")
-                        Text(controller.settings.pauseBelowBatteryPercent == 0
-                             ? "Disabled"
-                             : "Auto-pause when battery drops to \(controller.settings.pauseBelowBatteryPercent)% or lower")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
+            MLSectionCard(title: "Battery & Sleep") {
+                MLRow(
+                    title: "Pause below battery level",
+                    detail: controller.settings.pauseBelowBatteryPercent == 0
+                        ? "Off"
+                        : "Pause automatically at \(controller.settings.pauseBelowBatteryPercent)% or lower"
+                ) {
                     Picker("", selection: $controller.settings.pauseBelowBatteryPercent) {
                         Text("Off").tag(0)
                         Text("10%").tag(10)
@@ -66,198 +90,272 @@ struct BatteryOptimizationView: View {
                         Text("50%").tag(50)
                     }
                     .labelsHidden()
-                    .frame(width: 90)
+                    .controlSize(.small)
+                    .frame(width: 96)
                 }
 
-                Toggle("Pause when macOS Low Power Mode is active", isOn: $controller.settings.pauseOnLowPowerMode)
-                Toggle("Pause during serious or critical thermal throttling", isOn: $controller.settings.pauseOnThermalThrottling)
+                MLToggleRow(
+                    title: "Pause when Mac runs warm",
+                    detail: "Slow down during elevated thermal conditions",
+                    isOn: $controller.settings.pauseOnThermalThrottling
+                )
+
+                MLToggleRow(
+                    title: "Pause when screen is locked",
+                    isOn: $controller.settings.pauseOnScreenLock
+                )
+
+                MLToggleRow(
+                    title: "Pause when display sleeps",
+                    isOn: $controller.settings.pauseOnDisplaySleep
+                )
             }
 
-            Section("Desktop Visibility & Sleep") {
-                Toggle("Pause display when desktop is covered by windows", isOn: $controller.settings.pauseWhenOccluded)
+            perAppRulesSection
+        }
+    }
 
-                if controller.settings.pauseWhenOccluded {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Coverage threshold")
-                            Text("Pause a display once windows cover at least \(Int((controller.settings.occlusionThreshold * 100).rounded()))% of it")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+    private var summaryCard: some View {
+        HStack(spacing: 0) {
+            summaryColumn(
+                label: "Power",
+                value: powerSummaryText,
+                detail: controller.powerSnapshot.isLowPowerMode ? "Low Power Mode on" : controller.powerSnapshot.thermalLabel,
+                dotColor: controller.powerSnapshot.isOnBattery ? ML.paused : ML.active
+            )
+
+            Rectangle().fill(ML.hairline).frame(width: 1, height: 38)
+
+            summaryColumn(
+                label: "Built-in Display",
+                value: builtInDisplaySummary.value,
+                detail: builtInDisplaySummary.detail,
+                dotColor: builtInDisplaySummary.color
+            )
+
+            Rectangle().fill(ML.hairline).frame(width: 1, height: 38)
+
+            summaryColumn(
+                label: "External Display",
+                value: externalDisplaySummary.value,
+                detail: externalDisplaySummary.detail,
+                dotColor: externalDisplaySummary.color
+            )
+        }
+        .mlCard(padding: 18)
+    }
+
+    private func summaryColumn(label: String, value: String, detail: String, dotColor: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(ML.inkSecondary)
+            HStack(spacing: 6) {
+                Circle().fill(dotColor).frame(width: 7, height: 7)
+                Text(value)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(ML.ink)
+                    .lineLimit(1)
+            }
+            Text(detail)
+                .font(.system(size: 11))
+                .foregroundStyle(ML.inkMuted)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+    }
+
+    private var powerSummaryText: String {
+        if let pct = controller.powerSnapshot.batteryPercent {
+            return controller.powerSnapshot.isOnBattery ? "Battery · \(pct)%" : "Plugged in · \(pct)%"
+        }
+        return controller.powerSnapshot.isOnBattery ? "Battery" : "Plugged in"
+    }
+
+    private var builtInDisplaySummary: (value: String, detail: String, color: Color) {
+        guard let display = controller.displays.first(where: { $0.isMain }) ?? controller.displays.first else {
+            return ("None", "No display detected", ML.inkMuted)
+        }
+        return displaySummary(for: display)
+    }
+
+    private var externalDisplaySummary: (value: String, detail: String, color: Color) {
+        let externals = controller.displays.filter { !$0.isMain }
+        guard let external = externals.first else {
+            return ("Not connected", "Optional secondary screen", ML.inkMuted)
+        }
+        return displaySummary(for: external)
+    }
+
+    private func displaySummary(for display: DisplayInfo) -> (value: String, detail: String, color: Color) {
+        let state = controller.playbackStateByDisplay[display.id] ?? .paused(.noWallpaper)
+        let coverage = Int(((controller.occlusionByDisplay[display.id] ?? 0.0) * 100).rounded())
+        let isUnloaded = controller.memoryUnloadedByDisplay[display.id] ?? false
+        let detail = isUnloaded ? "Memory freed · \(coverage)% covered" : "\(coverage)% covered"
+        return (state.isPlaying ? "Playing" : "Paused", detail, state.isPlaying ? ML.active : ML.paused)
+    }
+
+    private var perAppRulesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Pause while using specific apps")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ML.inkSecondary)
+                    .padding(.leading, 4)
+
+                Spacer()
+
+                Menu {
+                    let runningApps = currentRunningRegularApps()
+                    if runningApps.isEmpty {
+                        Text("No running apps available")
+                    } else {
+                        ForEach(runningApps, id: \.bundleIdentifier) { app in
+                            let alreadyAdded = controller.settings.appPauseRules.contains {
+                                $0.bundleIdentifier == app.bundleIdentifier
+                            }
+                            Button {
+                                controller.addAppPauseRule(
+                                    AppPauseRule(
+                                        bundleIdentifier: app.bundleIdentifier,
+                                        appName: app.appName,
+                                        trigger: .frontmost
+                                    )
+                                )
+                            } label: {
+                                if alreadyAdded {
+                                    Label(app.appName, systemImage: "checkmark")
+                                } else {
+                                    Text(app.appName)
+                                }
+                            }
+                            .disabled(alreadyAdded)
                         }
-                        Spacer()
-                        Slider(value: $controller.settings.occlusionThreshold, in: 0.50...1.0, step: 0.05)
-                            .frame(width: 160)
-                        Text("\(Int((controller.settings.occlusionThreshold * 100).rounded()))%")
-                            .monospacedDigit()
-                            .frame(width: 40, alignment: .trailing)
                     }
-                }
 
-                Toggle("Pause when screen is locked", isOn: $controller.settings.pauseOnScreenLock)
-                Toggle("Pause when display sleeps", isOn: $controller.settings.pauseOnDisplaySleep)
+                    Divider()
+
+                    Section("Popular Apps") {
+                        ForEach(Self.presetApps) { preset in
+                            let alreadyAdded = controller.settings.appPauseRules.contains {
+                                $0.bundleIdentifier == preset.bundleIdentifier
+                            }
+                            Button {
+                                controller.addAppPauseRule(preset)
+                            } label: {
+                                if alreadyAdded {
+                                    Label(preset.appName, systemImage: "checkmark")
+                                } else {
+                                    Text(preset.appName)
+                                }
+                            }
+                            .disabled(alreadyAdded)
+                        }
+                    }
+                } label: {
+                    Text("+ Add App")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(ML.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(ML.elevated, in: Capsule())
+                        .overlay(Capsule().strokeBorder(ML.hairline, lineWidth: 1))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
             }
 
-            Section("Memory Optimization") {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Unload video memory after pause")
-                        Text(unloadDelayDescription(controller.settings.unloadPlayerAfterPauseSeconds))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Picker("", selection: $controller.settings.unloadPlayerAfterPauseSeconds) {
-                        Text("Off").tag(0)
-                        Text("30s").tag(30)
-                        Text("1 min").tag(60)
-                        Text("2 min").tag(120)
-                        Text("5 min").tag(300)
-                    }
-                    .labelsHidden()
-                    .frame(width: 100)
-                }
-            }
-
-            Section("Per-App Pause Rules") {
+            VStack(alignment: .leading, spacing: 0) {
                 if controller.settings.appPauseRules.isEmpty {
-                    Text("No per-app pause rules configured. Add an app to automatically pause wallpapers while it is frontmost or running.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("No apps added yet. Choose + Add App to pause wallpapers automatically while working or presenting.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(ML.inkSecondary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    ForEach(controller.settings.appPauseRules) { rule in
-                        HStack(spacing: 10) {
+                    ForEach(Array(controller.settings.appPauseRules.enumerated()), id: \.element.bundleIdentifier) { index, rule in
+                        HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(rule.appName)
-                                    .font(.callout.weight(.medium))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(ML.ink)
                                 Text(rule.bundleIdentifier)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(ML.inkMuted)
                             }
 
                             Spacer()
 
-                            Picker(
-                                "",
-                                selection: Binding(
-                                    get: { rule.trigger },
-                                    set: { newTrigger in
+                            Menu {
+                                ForEach(AppPauseTrigger.allCases) { trigger in
+                                    Button {
                                         controller.updateAppPauseRuleTrigger(
                                             bundleIdentifier: rule.bundleIdentifier,
-                                            trigger: newTrigger
+                                            trigger: trigger
                                         )
+                                    } label: {
+                                        if rule.trigger == trigger {
+                                            Label(trigger.displayName, systemImage: "checkmark")
+                                        } else {
+                                            Text(trigger.displayName)
+                                        }
                                     }
-                                )
-                            ) {
-                                ForEach(AppPauseTrigger.allCases) { trigger in
-                                    Text(trigger.displayName).tag(trigger)
                                 }
+                            } label: {
+                                Text(rule.trigger.displayName)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(ML.inkSecondary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(ML.elevated, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(ML.hairline, lineWidth: 1))
                             }
-                            .labelsHidden()
-                            .frame(width: 110)
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
 
-                            Button(role: .destructive) {
+                            Button {
                                 controller.removeAppPauseRule(bundleIdentifier: rule.bundleIdentifier)
                             } label: {
-                                Image(systemName: "trash")
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(ML.inkMuted)
+                                    .frame(width: 22, height: 22)
+                                    .background(ML.elevated, in: Circle())
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .help("Remove rule")
                         }
-                        .padding(.vertical, 2)
-                    }
-                }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
 
-                HStack {
-                    Menu("Add Running App…") {
-                        let runningApps = currentRunningRegularApps()
-                        if runningApps.isEmpty {
-                            Text("No running apps available")
-                        } else {
-                            ForEach(runningApps, id: \.bundleIdentifier) { app in
-                                let alreadyAdded = controller.settings.appPauseRules.contains {
-                                    $0.bundleIdentifier == app.bundleIdentifier
-                                }
-                                Button {
-                                    controller.addAppPauseRule(
-                                        AppPauseRule(
-                                            bundleIdentifier: app.bundleIdentifier,
-                                            appName: app.appName,
-                                            trigger: .frontmost
-                                        )
-                                    )
-                                } label: {
-                                    if alreadyAdded {
-                                        Label(app.appName, systemImage: "checkmark")
-                                    } else {
-                                        Text(app.appName)
-                                    }
-                                }
-                                .disabled(alreadyAdded)
-                            }
+                        if index < controller.settings.appPauseRules.count - 1 {
+                            Rectangle().fill(ML.hairline).frame(height: 1).padding(.leading, 16)
                         }
-
-                        Divider()
-
-                        Section("Quick-Add Presets") {
-                            ForEach(Self.presetApps) { preset in
-                                let alreadyAdded = controller.settings.appPauseRules.contains {
-                                    $0.bundleIdentifier == preset.bundleIdentifier
-                                }
-                                Button {
-                                    controller.addAppPauseRule(preset)
-                                } label: {
-                                    if alreadyAdded {
-                                        Label(preset.appName, systemImage: "checkmark")
-                                    } else {
-                                        Text(preset.appName)
-                                    }
-                                }
-                                .disabled(alreadyAdded)
-                            }
-                        }
-                    }
-                    .menuStyle(.borderedButton)
-                    .fixedSize()
-
-                    Spacer()
-                }
-            }
-
-            if !controller.displays.isEmpty {
-                Section("Live Display Coverage") {
-                    ForEach(controller.displays) { display in
-                        let ratio = controller.occlusionByDisplay[display.id] ?? 0.0
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(display.name)
-                                    .font(.callout)
-                                Spacer()
-                                Text("\(Int((ratio * 100).rounded()))% covered")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                            ProgressView(value: ratio, total: 1.0)
-                                .tint(ratio >= controller.settings.occlusionThreshold ? .orange : .green)
-                        }
-                        .padding(.vertical, 2)
                     }
                 }
             }
+            .background(ML.surface, in: RoundedRectangle(cornerRadius: ML.cardRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: ML.cardRadius, style: .continuous)
+                    .strokeBorder(ML.hairline, lineWidth: 1)
+            )
         }
-        .formStyle(.grouped)
-        .navigationTitle("Battery & Power")
     }
 
     private func unloadDelayDescription(_ seconds: Int) -> String {
         switch seconds {
         case ...0:
-            return "Disabled — video player remains loaded while paused"
+            return "Keep video loaded while paused"
         case 1..<60:
-            return "Replace paused video with a static freeze-frame after \(seconds)s to free RAM & GPU memory"
+            return "Free memory with a still frame after \(seconds)s paused"
         default:
             let minutes = seconds / 60
             let label = minutes == 1 ? "1 minute" : "\(minutes) minutes"
-            return "Replace paused video with a static freeze-frame after \(label) to free RAM & GPU memory"
+            return "Free memory with a still frame after \(label) paused"
         }
     }
 
@@ -278,23 +376,5 @@ struct BatteryOptimizationView: View {
         }
 
         return result.sorted { $0.appName.localizedCaseInsensitiveCompare($1.appName) == .orderedAscending }
-    }
-
-    private func metricCard(title: String, value: String, icon: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .foregroundStyle(tint)
-                    .font(.caption)
-                Text(title)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            Text(value)
-                .font(.headline)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
     }
 }

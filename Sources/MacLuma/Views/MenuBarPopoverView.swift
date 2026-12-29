@@ -7,132 +7,129 @@ struct MenuBarPopoverView: View {
     @Bindable var controller: MacLumaController
     @Environment(\.openWindow) private var openWindow
 
+    private var activeItem: WallpaperItem? {
+        guard let id = controller.globalWallpaperID else { return nil }
+        return controller.wallpapers.first(where: { $0.id == id })
+            ?? MacLumaController.builtInShaderWallpapers.first(where: { $0.id == id })
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            headerSection
-            Divider()
-            telemetrySection
-            Divider()
+        VStack(alignment: .leading, spacing: 14) {
+            nowPlayingCard
             quickSwitchSection
-            Divider()
-            quickTogglesSection
-            Divider()
+            quickTogglesCard
             footerSection
         }
         .padding(14)
-        .frame(width: 330)
+        .frame(width: 320)
+        .background(ML.canvas)
     }
 
-    private var headerSection: some View {
-        HStack(spacing: 10) {
-            Image(systemName: controller.overallPlaybackState.isPlaying ? "play.circle.fill" : "pause.circle.fill")
-                .font(.system(size: 26))
-                .foregroundStyle(controller.overallPlaybackState.isPlaying ? .green : .orange)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("MacLuma")
-                    .font(.headline)
-                Text(controller.overallPlaybackState.statusText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer()
-
-            if controller.wallpapers.count > 1 && !controller.settings.appearanceSyncEnabled {
-                Button {
-                    controller.advancePlaylistNow()
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                        .frame(width: 14, height: 14)
+    private var nowPlayingCard: some View {
+        let playing = controller.overallPlaybackState.isPlaying
+        return VStack(alignment: .leading, spacing: 10) {
+            ZStack(alignment: .bottomLeading) {
+                Group {
+                    if let item = activeItem, !item.isBuiltInShader {
+                        ThumbnailImageView(path: item.thumbnailPath)
+                    } else if let item = activeItem,
+                              let preset = ShaderPreset.allCases.first(where: { $0.stableWallpaperID == item.id }) {
+                        LinearGradient(
+                            colors: preset.previewColors.map { Color(red: $0.0, green: $0.1, blue: $0.2) },
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    } else {
+                        MLArtPlaceholder()
+                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("Next Wallpaper")
-            }
+                .frame(height: 118)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            Button {
-                controller.toggleManualPause()
-            } label: {
-                Image(systemName: controller.isManuallyPaused ? "play.fill" : "pause.fill")
-                    .frame(width: 14, height: 14)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .help(controller.isManuallyPaused ? "Resume Wallpaper" : "Pause Wallpaper")
-        }
-    }
-
-    private var telemetrySection: some View {
-        HStack(spacing: 8) {
-            telemetryChip(
-                icon: controller.powerSnapshot.isOnBattery ? "battery.75percent" : "bolt.fill",
-                text: powerSourceLabel,
-                tint: controller.powerSnapshot.isOnBattery ? .orange : .green
-            )
-
-            if controller.powerSnapshot.isLowPowerMode {
-                telemetryChip(icon: "leaf.fill", text: "Low Power", tint: .yellow)
-            } else {
-                telemetryChip(
-                    icon: "thermometer.medium",
-                    text: controller.powerSnapshot.thermalLabel,
-                    tint: controller.powerSnapshot.thermalState == .nominal ? .secondary : .orange
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.62)],
+                    startPoint: .center,
+                    endPoint: .bottom
                 )
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(activeItem?.name ?? "No wallpaper selected")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+
+                        MLStatusDot(
+                            text: playing ? "Playing" : controller.overallPlaybackState.statusText,
+                            color: playing ? Color(red: 0.20, green: 0.83, blue: 0.60) : Color(red: 0.96, green: 0.62, blue: 0.04)
+                        )
+                    }
+                    Spacer()
+
+                    if controller.wallpapers.count > 1 && !controller.settings.appearanceSyncEnabled {
+                        Button {
+                            controller.advancePlaylistNow()
+                        } label: {
+                            Image(systemName: "forward.end.fill")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 26, height: 26)
+                                .background(Color.black.opacity(0.45), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Next Wallpaper")
+                    }
+
+                    Button(controller.isManuallyPaused ? "Resume" : "Pause") {
+                        controller.toggleManualPause()
+                    }
+                    .buttonStyle(.mlLightPill)
+                    .controlSize(.mini)
+                }
+                .padding(10)
             }
-
-            Spacer()
         }
-    }
-
-    private var powerSourceLabel: String {
-        if let pct = controller.powerSnapshot.batteryPercent {
-            return controller.powerSnapshot.isOnBattery ? "Battery \(pct)%" : "AC · \(pct)%"
-        }
-        return controller.powerSnapshot.isOnBattery ? "Battery" : "AC Power"
-    }
-
-    private func telemetryChip(icon: String, text: String, tint: Color) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.caption2)
-                .foregroundStyle(tint)
-            Text(text)
-                .font(.caption2.weight(.medium))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(.quaternary.opacity(0.6), in: Capsule())
+        .mlCard(padding: 8)
     }
 
     private var quickSwitchSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Wallpapers")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Text("Quick Switch")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(ML.inkSecondary)
                 Spacer()
-                Button("Add Video…") {
+                Button("Add Video") {
                     presentVideoPicker()
                 }
-                .buttonStyle(.link)
-                .font(.caption)
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(ML.accent)
             }
+            .padding(.horizontal, 2)
 
             if controller.wallpapers.isEmpty {
                 Button {
                     presentVideoPicker()
                 } label: {
-                    HStack {
-                        Image(systemName: "plus.rectangle.on.folder")
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11, weight: .semibold))
                         Text("Import your first video wallpaper")
+                            .font(.system(size: 12, weight: .medium))
                     }
-                    .font(.caption)
+                    .foregroundStyle(ML.inkSecondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 14)
+                    .background(ML.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(ML.hairline, lineWidth: 1)
+                    )
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -141,31 +138,19 @@ struct MenuBarPopoverView: View {
                             Button {
                                 controller.selectGlobalWallpaper(item)
                             } label: {
-                                ZStack(alignment: .bottomLeading) {
-                                    ThumbnailImageView(path: item.thumbnailPath)
-                                        .frame(width: 96, height: 58)
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
-
-                                    LinearGradient(
-                                        colors: [.clear, .black.opacity(0.7)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
+                                ThumbnailImageView(path: item.thumbnailPath)
+                                    .frame(width: 84, height: 50)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(
+                                                isSelected ? ML.ink : ML.hairline,
+                                                lineWidth: isSelected ? 2 : 1
+                                            )
                                     )
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-
-                                    Text(item.name)
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 5)
-                                        .padding(.bottom, 4)
-                                }
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
-                                )
                             }
                             .buttonStyle(.plain)
+                            .help(item.name)
                         }
                     }
                 }
@@ -173,29 +158,30 @@ struct MenuBarPopoverView: View {
         }
     }
 
-    private var quickTogglesSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle("Pause on Battery", isOn: $controller.settings.pauseOnBattery)
-                .toggleStyle(.switch)
-                .controlSize(.small)
-            Toggle("Pause When Covered", isOn: $controller.settings.pauseWhenOccluded)
-                .toggleStyle(.switch)
-                .controlSize(.small)
-            Toggle("Pause in Low Power Mode", isOn: $controller.settings.pauseOnLowPowerMode)
-                .toggleStyle(.switch)
-                .controlSize(.small)
+    private var quickTogglesCard: some View {
+        MLSectionCard {
+            MLToggleRow(
+                title: "Pause on battery",
+                isOn: $controller.settings.pauseOnBattery
+            )
+            MLToggleRow(
+                title: "Pause when covered",
+                isOn: $controller.settings.pauseWhenOccluded
+            )
+            MLToggleRow(
+                title: "Pause in Low Power Mode",
+                isOn: $controller.settings.pauseOnLowPowerMode
+            )
         }
-        .font(.callout)
     }
 
     private var footerSection: some View {
-        HStack {
-            Button("Library & Settings…") {
+        HStack(spacing: 10) {
+            Button("Open MacLuma") {
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.mlPrimary)
 
             Spacer()
 
@@ -203,8 +189,9 @@ struct MenuBarPopoverView: View {
                 NSApp.terminate(nil)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .font(.callout)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(ML.inkSecondary)
+            .padding(.horizontal, 6)
         }
     }
 
@@ -235,12 +222,7 @@ struct ThumbnailImageView: View {
                 .resizable()
                 .aspectRatio(contentMode: .fill)
         } else {
-            ZStack {
-                Color.secondary.opacity(0.2)
-                Image(systemName: "film")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
+            MLArtPlaceholder()
         }
     }
 }
