@@ -1330,7 +1330,7 @@ struct CatalogTests {
         #expect(decodedItem.remoteCatalogID == nil)
 
         let decodedSettings = try decoder.decode(PowerOptimizationSettings.self, from: Data(legacySettingsJSON.utf8))
-        #expect(decodedSettings.catalogServerURL == "")
+        #expect(decodedSettings.catalogServerURL == PowerOptimizationSettings.defaultCatalogServerURL)
         #expect(decodedSettings.preferredCatalogQuality == .hd1080)
 
         // Round-trip with populated catalog fields
