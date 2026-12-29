@@ -132,6 +132,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var volume: Float
     public var scalingMode: VideoScalingMode
     public var syncAcrossDisplays: Bool
+    public var syncStaticWallpaper: Bool
     public var launchAtLogin: Bool
     public var appPauseRules: [AppPauseRule]
 
@@ -149,6 +150,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         volume: Float = 0.0,
         scalingMode: VideoScalingMode = .fill,
         syncAcrossDisplays: Bool = true,
+        syncStaticWallpaper: Bool = true,
         launchAtLogin: Bool = false,
         appPauseRules: [AppPauseRule] = []
     ) {
@@ -165,6 +167,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.volume = volume
         self.scalingMode = scalingMode
         self.syncAcrossDisplays = syncAcrossDisplays
+        self.syncStaticWallpaper = syncStaticWallpaper
         self.launchAtLogin = launchAtLogin
         self.appPauseRules = appPauseRules
     }
@@ -183,6 +186,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         case volume
         case scalingMode
         case syncAcrossDisplays
+        case syncStaticWallpaper
         case launchAtLogin
         case appPauseRules
     }
@@ -203,6 +207,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.volume = try container.decodeIfPresent(Float.self, forKey: .volume) ?? defaults.volume
         self.scalingMode = try container.decodeIfPresent(VideoScalingMode.self, forKey: .scalingMode) ?? defaults.scalingMode
         self.syncAcrossDisplays = try container.decodeIfPresent(Bool.self, forKey: .syncAcrossDisplays) ?? defaults.syncAcrossDisplays
+        self.syncStaticWallpaper = try container.decodeIfPresent(Bool.self, forKey: .syncStaticWallpaper) ?? defaults.syncStaticWallpaper
         self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
         self.appPauseRules = try container.decodeIfPresent([AppPauseRule].self, forKey: .appPauseRules) ?? defaults.appPauseRules
     }

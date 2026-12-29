@@ -36,6 +36,14 @@ To install into `/Applications`:
 cp -R dist/MacWall.app /Applications/
 ```
 
+## Build DMG Installer
+
+```bash
+./scripts/build_dmg.sh
+```
+
+This builds `dist/MacWall.app` (pass `--skip-build` to reuse an existing build), packages it alongside an `/Applications` symlink into `dist/MacWall-<version>.dmg`, and prints the DMG path and SHA-256 checksum.
+
 ## Run Unit Tests
 
 ```bash
