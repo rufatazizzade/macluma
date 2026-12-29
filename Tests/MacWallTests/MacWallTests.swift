@@ -127,6 +127,106 @@ struct PlaybackPolicyTests {
         )
         #expect(visible == .playing)
     }
+
+    @Test func pausesWhenMatchedPauseAppIsActive() {
+        let state = PlaybackPolicy.evaluate(
+            hasWallpaper: true,
+            isManuallyPaused: false,
+            power: PowerSnapshot(),
+            occlusionRatio: 0.95,
+            settings: PowerOptimizationSettings(),
+            matchedPauseAppName: "Xcode"
+        )
+        #expect(state == .paused(.pausedApp(name: "Xcode")))
+        #expect(PauseReason.pausedApp(name: "Xcode").label == "Paused for Xcode")
+        #expect(PauseReason.pausedApp(name: "Xcode").symbolName == "app.badge.checkmark")
+
+        let manualOverride = PlaybackPolicy.evaluate(
+            hasWallpaper: true,
+            isManuallyPaused: true,
+            power: PowerSnapshot(),
+            occlusionRatio: 0,
+            settings: PowerOptimizationSettings(),
+            matchedPauseAppName: "Xcode"
+        )
+        #expect(manualOverride == .paused(.manual))
+    }
+}
+
+@Suite("App Pause Matcher Tests")
+struct AppPauseMatcherTests {
+    @Test func emptyRulesReturnNil() {
+        let matched = AppPauseMatcher.matchingRule(
+            rules: [],
+            frontmostBundleID: "com.apple.dt.Xcode",
+            runningBundleIDs: ["com.apple.dt.Xcode"]
+        )
+        #expect(matched == nil)
+    }
+
+    @Test func frontmostRuleMatchesOnlyWhenFrontmost() {
+        let rule = AppPauseRule(
+            bundleIdentifier: "com.apple.dt.Xcode",
+            appName: "Xcode",
+            trigger: .frontmost
+        )
+
+        let whenFrontmost = AppPauseMatcher.matchingRule(
+            rules: [rule],
+            frontmostBundleID: "com.apple.dt.Xcode",
+            runningBundleIDs: ["com.apple.dt.Xcode", "com.apple.Safari"]
+        )
+        #expect(whenFrontmost == rule)
+
+        let whenInBackground = AppPauseMatcher.matchingRule(
+            rules: [rule],
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: ["com.apple.dt.Xcode", "com.apple.Safari"]
+        )
+        #expect(whenInBackground == nil)
+    }
+
+    @Test func runningRuleMatchesEvenWhenNotFrontmost() {
+        let rule = AppPauseRule(
+            bundleIdentifier: "us.zoom.xos",
+            appName: "Zoom",
+            trigger: .running
+        )
+
+        let whenRunningInBackground = AppPauseMatcher.matchingRule(
+            rules: [rule],
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: ["us.zoom.xos", "com.apple.Safari"]
+        )
+        #expect(whenRunningInBackground == rule)
+
+        let whenNotRunning = AppPauseMatcher.matchingRule(
+            rules: [rule],
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: ["com.apple.Safari"]
+        )
+        #expect(whenNotRunning == nil)
+    }
+
+    @Test func returnsFirstMatchingRuleInOrder() {
+        let frontmostRule = AppPauseRule(
+            bundleIdentifier: "com.apple.dt.Xcode",
+            appName: "Xcode",
+            trigger: .frontmost
+        )
+        let runningRule = AppPauseRule(
+            bundleIdentifier: "us.zoom.xos",
+            appName: "Zoom",
+            trigger: .running
+        )
+
+        let matched = AppPauseMatcher.matchingRule(
+            rules: [frontmostRule, runningRule],
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: ["com.apple.Safari", "us.zoom.xos", "com.apple.dt.Xcode"]
+        )
+        #expect(matched == runningRule)
+    }
 }
 
 @Suite("Occlusion Calculator Tests")
@@ -180,6 +280,9 @@ struct WallpaperStoreTests {
         settings.pauseOnBattery = true
         settings.occlusionThreshold = 0.85
         settings.scalingMode = .fit
+        settings.appPauseRules = [
+            AppPauseRule(bundleIdentifier: "us.zoom.xos", appName: "Zoom", trigger: .running)
+        ]
 
         let state = AppPersistedState(
             wallpapers: [item],
@@ -420,6 +523,32 @@ struct VideoOptimizerTests {
         let url = VideoOptimizer.outputURL(for: id, in: dir)
 
         #expect(url.path == "/tmp/MacWall/Optimized/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE-hevc30.mp4")
+    }
+
+    @Test func decodesLegacySettingsWithoutAppPauseRules() throws {
+        let legacyJSON = """
+        {
+            "pauseOnBattery": true,
+            "pauseBelowBatteryPercent": 15,
+            "pauseOnLowPowerMode": true,
+            "pauseOnThermalThrottling": true,
+            "pauseWhenOccluded": true,
+            "occlusionThreshold": 0.9,
+            "pauseOnScreenLock": true,
+            "pauseOnDisplaySleep": true,
+            "playbackRate": 1.0,
+            "muteAudio": true,
+            "volume": 0.0,
+            "scalingMode": "fill",
+            "syncAcrossDisplays": true,
+            "launchAtLogin": false
+        }
+        """
+        let data = try #require(legacyJSON.data(using: .utf8))
+        let decoded = try JSONDecoder().decode(PowerOptimizationSettings.self, from: data)
+        #expect(decoded.pauseOnBattery == true)
+        #expect(decoded.pauseBelowBatteryPercent == 15)
+        #expect(decoded.appPauseRules.isEmpty)
     }
 }
 

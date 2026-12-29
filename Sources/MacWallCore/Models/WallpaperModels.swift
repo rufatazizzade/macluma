@@ -147,6 +147,37 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     }
 }
 
+public enum AppPauseTrigger: String, Codable, CaseIterable, Identifiable, Sendable {
+    case frontmost
+    case running
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .frontmost: return "Frontmost"
+        case .running: return "Running"
+        }
+    }
+}
+
+public struct AppPauseRule: Identifiable, Codable, Equatable, Hashable, Sendable {
+    public var id: String { bundleIdentifier }
+    public let bundleIdentifier: String
+    public var appName: String
+    public var trigger: AppPauseTrigger
+
+    public init(
+        bundleIdentifier: String,
+        appName: String,
+        trigger: AppPauseTrigger = .frontmost
+    ) {
+        self.bundleIdentifier = bundleIdentifier
+        self.appName = appName
+        self.trigger = trigger
+    }
+}
+
 public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var pauseOnBattery: Bool
     public var pauseBelowBatteryPercent: Int
@@ -164,6 +195,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var syncStaticWallpaper: Bool
     public var launchAtLogin: Bool
     public var unloadPlayerAfterPauseSeconds: Int
+    public var appPauseRules: [AppPauseRule]
 
     public init(
         pauseOnBattery: Bool = false,
@@ -181,7 +213,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         syncAcrossDisplays: Bool = true,
         syncStaticWallpaper: Bool = true,
         launchAtLogin: Bool = false,
-        unloadPlayerAfterPauseSeconds: Int = 120
+        unloadPlayerAfterPauseSeconds: Int = 120,
+        appPauseRules: [AppPauseRule] = []
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -199,6 +232,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.syncStaticWallpaper = syncStaticWallpaper
         self.launchAtLogin = launchAtLogin
         self.unloadPlayerAfterPauseSeconds = unloadPlayerAfterPauseSeconds
+        self.appPauseRules = appPauseRules
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -218,6 +252,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         case syncStaticWallpaper
         case launchAtLogin
         case unloadPlayerAfterPauseSeconds
+        case appPauseRules
     }
 
     public init(from decoder: Decoder) throws {
@@ -239,6 +274,7 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.syncStaticWallpaper = try container.decodeIfPresent(Bool.self, forKey: .syncStaticWallpaper) ?? defaults.syncStaticWallpaper
         self.launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
         self.unloadPlayerAfterPauseSeconds = try container.decodeIfPresent(Int.self, forKey: .unloadPlayerAfterPauseSeconds) ?? defaults.unloadPlayerAfterPauseSeconds
+        self.appPauseRules = try container.decodeIfPresent([AppPauseRule].self, forKey: .appPauseRules) ?? defaults.appPauseRules
     }
 }
 

@@ -6,7 +6,8 @@ public enum PlaybackPolicy {
         isManuallyPaused: Bool,
         power: PowerSnapshot,
         occlusionRatio: Double,
-        settings: PowerOptimizationSettings
+        settings: PowerOptimizationSettings,
+        matchedPauseAppName: String? = nil
     ) -> PlaybackState {
         guard hasWallpaper else {
             return .paused(.noWallpaper)
@@ -42,6 +43,10 @@ public enum PlaybackPolicy {
            settings.pauseBelowBatteryPercent > 0,
            percent <= settings.pauseBelowBatteryPercent {
             return .paused(.lowBattery(percent: percent))
+        }
+
+        if let matchedPauseAppName {
+            return .paused(.pausedApp(name: matchedPauseAppName))
         }
 
         if settings.pauseWhenOccluded && occlusionRatio >= settings.occlusionThreshold {
