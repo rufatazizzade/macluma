@@ -102,12 +102,17 @@ public final class DisplayManager {
                 scaling: settings.scalingMode,
                 rate: settings.playbackRate,
                 muted: settings.muteAudio,
-                volume: settings.volume
+                volume: settings.volume,
+                dimmingOpacity: wallpaper.dimmingOpacity
             )
             window.orderFrontRegardless()
         } else {
             window.videoView.clearVideo()
         }
+    }
+
+    public func setDimmingOpacity(_ opacity: Double, forDisplayID id: String) {
+        windows[id]?.videoView.setDimmingOpacity(opacity)
     }
 
     public func setPlaying(_ playing: Bool, forDisplayID id: String) {

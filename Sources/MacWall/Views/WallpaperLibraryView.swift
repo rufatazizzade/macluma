@@ -57,6 +57,7 @@ struct WallpaperLibraryView: View {
                                     interaction.hoveredWallpaperID = hovering ? item.id : (interaction.hoveredWallpaperID == item.id ? nil : interaction.hoveredWallpaperID)
                                 },
                                 onSelect: { controller.selectGlobalWallpaper(item) },
+                                onDimmingChanged: { controller.updateDimmingOpacity($0, for: item.id) },
                                 onReveal: { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) },
                                 onDelete: { controller.removeWallpaper(item) }
                             )
@@ -172,13 +173,19 @@ private struct WallpaperCardView: View {
     let isHovering: Bool
     let onHoverChanged: (Bool) -> Void
     let onSelect: () -> Void
+    let onDimmingChanged: (Double) -> Void
     let onReveal: () -> Void
     let onDelete: () -> Void
+
+    private var dimmingPercent: Int {
+        Int((item.dimmingOpacity * 100).rounded())
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topTrailing) {
                 ThumbnailImageView(path: item.thumbnailPath)
+                    .overlay(Color.black.opacity(item.dimmingOpacity))
                     .frame(height: 126)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -203,6 +210,18 @@ private struct WallpaperCardView: View {
                     }
                 }
                 .padding(8)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if item.dimmingOpacity > 0 {
+                    Label("\(dimmingPercent)%", systemImage: "sun.min.fill")
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.ultraThickMaterial, in: Capsule())
+                        .foregroundStyle(.primary)
+                        .padding(8)
+                        .allowsHitTesting(false)
+                }
             }
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
@@ -233,6 +252,28 @@ private struct WallpaperCardView: View {
                 }
                 .menuStyle(.borderlessButton)
                 .frame(width: 22)
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "sun.min")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .help("Dimming Overlay")
+
+                Slider(
+                    value: Binding(
+                        get: { item.dimmingOpacity },
+                        set: { onDimmingChanged($0) }
+                    ),
+                    in: WallpaperItem.dimmingOpacityRange
+                )
+                .controlSize(.mini)
+                .accessibilityLabel("Dimming for \(item.name)")
+
+                Text("\(dimmingPercent)%")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, alignment: .trailing)
             }
         }
         .padding(10)

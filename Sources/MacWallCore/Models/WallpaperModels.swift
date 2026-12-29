@@ -26,6 +26,9 @@ public enum VideoScalingMode: String, Codable, CaseIterable, Identifiable, Senda
 }
 
 public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendable {
+    public static let maxDimmingOpacity: Double = 0.80
+    public static let dimmingOpacityRange: ClosedRange<Double> = 0.0...maxDimmingOpacity
+
     public let id: UUID
     public var name: String
     public var filePath: String
@@ -35,6 +38,19 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     public var height: Int
     public var fileSizeBytes: Int64
     public var dateAdded: Date
+    public var dimmingOpacity: Double {
+        didSet {
+            let clamped = Self.clampDimmingOpacity(dimmingOpacity)
+            if dimmingOpacity != clamped {
+                dimmingOpacity = clamped
+            }
+        }
+    }
+
+    public static func clampDimmingOpacity(_ value: Double) -> Double {
+        guard value.isFinite else { return 0.0 }
+        return min(max(value, dimmingOpacityRange.lowerBound), dimmingOpacityRange.upperBound)
+    }
 
     public init(
         id: UUID = UUID(),
@@ -45,7 +61,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         width: Int = 0,
         height: Int = 0,
         fileSizeBytes: Int64 = 0,
-        dateAdded: Date = Date()
+        dateAdded: Date = Date(),
+        dimmingOpacity: Double = 0.0
     ) {
         self.id = id
         self.name = name
@@ -56,6 +73,35 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.height = height
         self.fileSizeBytes = fileSizeBytes
         self.dateAdded = dateAdded
+        self.dimmingOpacity = Self.clampDimmingOpacity(dimmingOpacity)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case filePath
+        case thumbnailPath
+        case durationSeconds
+        case width
+        case height
+        case fileSizeBytes
+        case dateAdded
+        case dimmingOpacity
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.filePath = try container.decode(String.self, forKey: .filePath)
+        self.thumbnailPath = try container.decodeIfPresent(String.self, forKey: .thumbnailPath)
+        self.durationSeconds = try container.decode(Double.self, forKey: .durationSeconds)
+        self.width = try container.decode(Int.self, forKey: .width)
+        self.height = try container.decode(Int.self, forKey: .height)
+        self.fileSizeBytes = try container.decode(Int64.self, forKey: .fileSizeBytes)
+        self.dateAdded = try container.decode(Date.self, forKey: .dateAdded)
+        let decodedDimming = try container.decodeIfPresent(Double.self, forKey: .dimmingOpacity) ?? 0.0
+        self.dimmingOpacity = Self.clampDimmingOpacity(decodedDimming)
     }
 
     public var fileURL: URL {
