@@ -141,7 +141,12 @@ struct DisplaysView: View {
     }
 
     private var hasAnyAssignedWallpaper: Bool {
-        controller.displays.contains { controller.assignedWallpaper(forDisplayID: $0.id)?.fileExists == true }
+        controller.displays.contains {
+            guard let wallpaper = controller.assignedWallpaper(forDisplayID: $0.id) else {
+                return false
+            }
+            return !wallpaper.isBuiltInShader && wallpaper.fileExists
+        }
     }
 
     private func displayRow(for display: DisplayInfo) -> some View {
@@ -199,12 +204,22 @@ struct DisplaysView: View {
                     get: { assigned?.id },
                     set: { newID in
                         let item = controller.wallpapers.first(where: { $0.id == newID })
+                            ?? MacWallController.builtInShaderWallpapers.first(where: { $0.id == newID })
                         controller.assignWallpaper(item, toDisplay: display.id)
                     }
                 )) {
                     Text("None").tag(UUID?.none)
-                    ForEach(controller.wallpapers) { item in
-                        Text(item.name).tag(UUID?.some(item.id))
+                    Section("Built-In Metal Shaders") {
+                        ForEach(MacWallController.builtInShaderWallpapers) { item in
+                            Text(item.name).tag(UUID?.some(item.id))
+                        }
+                    }
+                    if !controller.wallpapers.isEmpty {
+                        Section("Video Library") {
+                            ForEach(controller.wallpapers) { item in
+                                Text(item.name).tag(UUID?.some(item.id))
+                            }
+                        }
                     }
                 }
             }

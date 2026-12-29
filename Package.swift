@@ -18,7 +18,9 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreGraphics"),
                 .linkedFramework("AppKit"),
-                .linkedFramework("ServiceManagement")
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("Metal"),
+                .linkedFramework("MetalKit")
             ]
         ),
         .executableTarget(

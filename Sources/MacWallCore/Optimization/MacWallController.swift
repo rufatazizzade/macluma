@@ -164,6 +164,10 @@ public final class MacWallController {
         return .paused(.noWallpaper)
     }
 
+    public static let builtInShaderWallpapers: [WallpaperItem] = ShaderPreset.allCases.map {
+        WallpaperItem.shader($0)
+    }
+
     public func assignedWallpaper(forDisplayID displayID: String) -> WallpaperItem? {
         if settings.appearanceSyncEnabled {
             let appearanceID = isDarkMode ? settings.darkModeWallpaperID : settings.lightModeWallpaperID
@@ -180,6 +184,7 @@ public final class MacWallController {
         }
         guard let targetID else { return nil }
         return wallpapers.first(where: { $0.id == targetID })
+            ?? Self.builtInShaderWallpapers.first(where: { $0.id == targetID })
     }
 
     public func advancePlaylistNow() {
@@ -216,6 +221,10 @@ public final class MacWallController {
         }
     }
 
+    public func selectShaderPreset(_ preset: ShaderPreset) {
+        selectGlobalWallpaper(.shader(preset))
+    }
+
     public func assignWallpaper(_ item: WallpaperItem?, toDisplay displayID: String) {
         if settings.syncAcrossDisplays {
             selectGlobalWallpaper(item)
@@ -232,6 +241,7 @@ public final class MacWallController {
         persistState()
         if settings.syncStaticWallpaper,
            let assigned,
+           !assigned.isBuiltInShader,
            let display = displays.first(where: { $0.id == displayID }) {
             scheduleStaticWallpaperSync(targets: [(display.displayID, assigned)])
         }
@@ -478,10 +488,11 @@ public final class MacWallController {
     private func scheduleStaticWallpaperSync(targets: [(CGDirectDisplayID, WallpaperItem)]? = nil) {
         let resolvedTargets: [(CGDirectDisplayID, WallpaperItem)]
         if let targets {
-            resolvedTargets = targets
+            resolvedTargets = targets.filter { !$0.1.isBuiltInShader && $0.1.fileExists }
         } else {
             resolvedTargets = displays.compactMap { display in
                 guard let wallpaper = assignedWallpaper(forDisplayID: display.id),
+                      !wallpaper.isBuiltInShader,
                       wallpaper.fileExists else {
                     return nil
                 }

@@ -51,6 +51,7 @@ public final class StaticWallpaperSyncer: @unchecked Sendable {
     }
 
     public func extractOrCachedFrame(for wallpaper: WallpaperItem) async -> URL? {
+        guard !wallpaper.isBuiltInShader else { return nil }
         let destinationURL = cachedFrameURL(for: wallpaper.id)
         if fileManager.fileExists(atPath: destinationURL.path) {
             return destinationURL

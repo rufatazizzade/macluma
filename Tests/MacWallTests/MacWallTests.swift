@@ -902,6 +902,132 @@ struct CopyToLibraryBookmarkTests {
     }
 }
 
+@Suite("Metal Shader Wallpaper Tests")
+struct MetalShaderWallpaperTests {
+    @Test func shaderPresetCasesAreCompleteAndUnique() {
+        let presets = ShaderPreset.allCases
+        #expect(presets.count == 4)
+        #expect(Set(presets.map(\.id)).count == presets.count)
+        #expect(Set(presets.map(\.presetIndex)).count == presets.count)
+        #expect(Set(presets.map(\.stableWallpaperID)).count == presets.count)
+        for preset in presets {
+            #expect(!preset.displayName.isEmpty)
+            #expect(!preset.subtitle.isEmpty)
+            #expect(preset.previewColors.count >= 2)
+        }
+    }
+
+    @Test func shaderWallpaperItemReportsFileExistsWithoutDiskFile() {
+        for preset in ShaderPreset.allCases {
+            let item = WallpaperItem.shader(preset)
+            #expect(item.isBuiltInShader == true)
+            #expect(item.shaderPreset == preset)
+            #expect(item.kind == .shader(preset))
+            #expect(item.fileExists == true)
+            #expect(item.id == preset.stableWallpaperID)
+        }
+
+        let missingVideo = WallpaperItem(
+            name: "Missing Video",
+            filePath: "/nonexistent/path/video-\(UUID().uuidString).mp4"
+        )
+        #expect(missingVideo.kind == .video)
+        #expect(missingVideo.isBuiltInShader == false)
+        #expect(missingVideo.shaderPreset == nil)
+        #expect(missingVideo.fileExists == false)
+    }
+
+    @Test func backwardCompatibleDecodingDefaultsKindToVideoAndPreservesShaders() throws {
+        let legacyJSON = """
+        {
+          "id": "11111111-2222-3333-4444-555555555555",
+          "name": "Legacy Video",
+          "filePath": "/tmp/legacy.mp4",
+          "durationSeconds": 15.0,
+          "width": 1920,
+          "height": 1080,
+          "fileSizeBytes": 4096,
+          "dateAdded": "2026-01-01T00:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decodedLegacy = try decoder.decode(WallpaperItem.self, from: Data(legacyJSON.utf8))
+        #expect(decodedLegacy.kind == .video)
+        #expect(decodedLegacy.isBuiltInShader == false)
+        #expect(decodedLegacy.name == "Legacy Video")
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let shaderItem = WallpaperItem.shader(.auroraWave)
+        let encoded = try encoder.encode(shaderItem)
+        let decodedShader = try decoder.decode(WallpaperItem.self, from: encoded)
+        #expect(decodedShader == shaderItem)
+        #expect(decodedShader.kind == .shader(.auroraWave))
+        #expect(decodedShader.isBuiltInShader == true)
+        #expect(decodedShader.fileExists == true)
+    }
+
+    @Test func playbackPolicyAppliesToShaderWallpapers() {
+        let shaderItem = WallpaperItem.shader(.solarDrift)
+        #expect(shaderItem.fileExists == true)
+
+        var settings = PowerOptimizationSettings()
+        settings.pauseOnBattery = true
+        settings.pauseWhenOccluded = true
+        settings.occlusionThreshold = 0.90
+
+        let activeState = PlaybackPolicy.evaluate(
+            hasWallpaper: shaderItem.fileExists,
+            isManuallyPaused: false,
+            power: PowerSnapshot(isOnBattery: false),
+            occlusionRatio: 0.25,
+            settings: settings
+        )
+        #expect(activeState == .playing)
+
+        let batteryPaused = PlaybackPolicy.evaluate(
+            hasWallpaper: shaderItem.fileExists,
+            isManuallyPaused: false,
+            power: PowerSnapshot(isOnBattery: true, batteryPercent: 80),
+            occlusionRatio: 0.0,
+            settings: settings
+        )
+        #expect(batteryPaused == .paused(.onBattery))
+
+        let occludedPaused = PlaybackPolicy.evaluate(
+            hasWallpaper: shaderItem.fileExists,
+            isManuallyPaused: false,
+            power: PowerSnapshot(isOnBattery: false),
+            occlusionRatio: 0.95,
+            settings: settings
+        )
+        #expect(occludedPaused == .paused(.displayOccluded(coverage: 0.95)))
+
+        let lpmPaused = PlaybackPolicy.evaluate(
+            hasWallpaper: shaderItem.fileExists,
+            isManuallyPaused: false,
+            power: PowerSnapshot(isLowPowerMode: true),
+            occlusionRatio: 0.0,
+            settings: settings
+        )
+        #expect(lpmPaused == .paused(.lowPowerMode))
+    }
+
+    @Test @MainActor func metalShaderViewHandlesLifecycleSafely() {
+        let view = MetalShaderWallpaperView(frame: NSRect(x: 0, y: 0, width: 320, height: 180))
+        view.loadShader(.oceanPulse, speed: 1.25)
+        #expect(view.currentPreset == .oceanPulse)
+        view.setPlaying(true)
+        #expect(view.isPlaying == true)
+        view.updateSpeed(0.75)
+        view.setPlaying(false)
+        #expect(view.isPlaying == false)
+        view.clearShader()
+        #expect(view.isPlaying == false)
+    }
+}
+
 @Suite("Static Wallpaper Syncer & Settings Tests")
 struct StaticWallpaperSyncerTests {
     @Test func desktopImageOptionsForFill() {
@@ -940,6 +1066,16 @@ struct StaticWallpaperSyncerTests {
         let url = syncer.cachedFrameURL(for: id)
         #expect(url.deletingLastPathComponent().lastPathComponent == "StaticFrames")
         #expect(url.lastPathComponent == "\(id.uuidString).jpg")
+    }
+
+    @Test func staticWallpaperSyncerSkipsBuiltInShaders() async {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MacWallSyncShaderTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let syncer = StaticWallpaperSyncer(baseDirectory: tempDir)
+
+        let frameURL = await syncer.extractOrCachedFrame(for: .shader(.auroraWave))
+        #expect(frameURL == nil)
     }
 
     @Test func powerOptimizationSettingsBackwardCompatibleDecoding() throws {
