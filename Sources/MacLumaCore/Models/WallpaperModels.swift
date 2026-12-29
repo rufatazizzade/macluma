@@ -126,6 +126,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
     public var bookmarkData: Data?
     public var isManagedCopy: Bool
     public var kind: WallpaperKind
+    public var remoteCatalogID: String?
 
     public static func clampDimmingOpacity(_ value: Double) -> Double {
         guard value.isFinite else { return 0.0 }
@@ -146,7 +147,8 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         isOptimizedForBattery: Bool = false,
         bookmarkData: Data? = nil,
         isManagedCopy: Bool = false,
-        kind: WallpaperKind = .video
+        kind: WallpaperKind = .video,
+        remoteCatalogID: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -162,6 +164,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.bookmarkData = bookmarkData
         self.isManagedCopy = isManagedCopy
         self.kind = kind
+        self.remoteCatalogID = remoteCatalogID
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -179,6 +182,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         case bookmarkData
         case isManagedCopy
         case kind
+        case remoteCatalogID
     }
 
     public init(from decoder: Decoder) throws {
@@ -198,6 +202,7 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable, Sendabl
         self.bookmarkData = try container.decodeIfPresent(Data.self, forKey: .bookmarkData)
         self.isManagedCopy = try container.decodeIfPresent(Bool.self, forKey: .isManagedCopy) ?? false
         self.kind = try container.decodeIfPresent(WallpaperKind.self, forKey: .kind) ?? .video
+        self.remoteCatalogID = try container.decodeIfPresent(String.self, forKey: .remoteCatalogID)
     }
 
     public static func shader(_ preset: ShaderPreset) -> WallpaperItem {
@@ -316,6 +321,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
     public var playlistShuffle: Bool
     public var playlistWallpaperIDs: [UUID]
     public var copyImportedVideosToLibrary: Bool
+    public var catalogServerURL: String
+    public var preferredCatalogQuality: CatalogQualityPreference
 
     public init(
         pauseOnBattery: Bool = false,
@@ -342,7 +349,9 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         playlistIntervalMinutes: Int = 15,
         playlistShuffle: Bool = false,
         playlistWallpaperIDs: [UUID] = [],
-        copyImportedVideosToLibrary: Bool = true
+        copyImportedVideosToLibrary: Bool = true,
+        catalogServerURL: String = "",
+        preferredCatalogQuality: CatalogQualityPreference = .hd1080
     ) {
         self.pauseOnBattery = pauseOnBattery
         self.pauseBelowBatteryPercent = pauseBelowBatteryPercent
@@ -369,6 +378,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.playlistShuffle = playlistShuffle
         self.playlistWallpaperIDs = playlistWallpaperIDs
         self.copyImportedVideosToLibrary = copyImportedVideosToLibrary
+        self.catalogServerURL = catalogServerURL
+        self.preferredCatalogQuality = preferredCatalogQuality
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -397,6 +408,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         case playlistShuffle
         case playlistWallpaperIDs
         case copyImportedVideosToLibrary
+        case catalogServerURL
+        case preferredCatalogQuality
     }
 
     public init(from decoder: Decoder) throws {
@@ -427,6 +440,8 @@ public struct PowerOptimizationSettings: Codable, Equatable, Sendable {
         self.playlistShuffle = try container.decodeIfPresent(Bool.self, forKey: .playlistShuffle) ?? defaults.playlistShuffle
         self.playlistWallpaperIDs = try container.decodeIfPresent([UUID].self, forKey: .playlistWallpaperIDs) ?? defaults.playlistWallpaperIDs
         self.copyImportedVideosToLibrary = try container.decodeIfPresent(Bool.self, forKey: .copyImportedVideosToLibrary) ?? defaults.copyImportedVideosToLibrary
+        self.catalogServerURL = try container.decodeIfPresent(String.self, forKey: .catalogServerURL) ?? defaults.catalogServerURL
+        self.preferredCatalogQuality = try container.decodeIfPresent(CatalogQualityPreference.self, forKey: .preferredCatalogQuality) ?? defaults.preferredCatalogQuality
     }
 }
 
